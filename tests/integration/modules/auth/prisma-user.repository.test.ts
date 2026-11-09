@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../../../../src/generated/prisma/client.js";
-import { createPrismaUserRepository } from "../../../../src/modules/auth/infrastructure/persistence/prisma-user.repository.js";
+import { createPrismaUserRepository } from "../../../../src/modules/user/infrastructure/persistence/prisma-user.repository.js";
 
 const connectionString = process.env.DATABASE_URL;
 

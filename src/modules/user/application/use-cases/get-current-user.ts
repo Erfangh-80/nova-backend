@@ -1,4 +1,4 @@
-import type { UserRepository } from "../../../auth/application/ports/user.repository.js";
+import { UserRepository } from "../ports/user.repository.js";
 
 export interface CurrentUser {
     id: string;

@@ -1,12 +1,12 @@
 import { Router } from "express";
 
-import { prisma } from "../../../../../config/prisma/prisma.js";
-import { createPrismaUserRepository } from "../../../../auth/infrastructure/persistence/prisma-user.repository.js";
-import { authMiddleware } from "../../../../auth/interface/http/auth/auth.middleware.js";
+import { prisma } from "../../../../config/prisma/prisma.js";
+import { createPrismaUserRepository } from "../../infrastructure/persistence/prisma-user.repository.js";
+import { authMiddleware } from "../../../auth/interface/http/auth/auth.middleware.js";
 
-import { createGetCurrentUser } from "../../../application/use-cases/get-current-user.js";
+import { createGetCurrentUser } from "../../../user/application/use-cases/get-current-user.js";
 import { createUserController } from "./user.controller.js";
-import { createUpdateProfile } from "../../../application/use-cases/update-profile.js";
+import { createUpdateProfile } from "../../../user/application/use-cases/update-profile.js";
 
 const router = Router();
 

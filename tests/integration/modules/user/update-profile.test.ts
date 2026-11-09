@@ -1,39 +1,56 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { randomUUID } from "node:crypto";
+import { afterAll, beforeEach, describe, it, expect } from "vitest";
 import request from "supertest";
+
 import app from "../../../../src/app.js";
 import { prisma } from "../../../../src/config/prisma/prisma.js";
 
 describe("PATCH /users/me", () => {
     let token: string;
     let userId: string;
+    let email: string;
+
+    const testEmails: string[] = [];
 
     beforeEach(async () => {
-        await prisma.refreshSession.deleteMany();
-        await prisma.user.deleteMany();
+        email = `profile-${randomUUID()}@example.com`;
+        testEmails.push(email);
 
-        await request(app)
+        const register = await request(app)
             .post("/auth/register")
             .send({
-                email: "profile@example.com",
+                email,
                 password: "StrongPassword123!",
             });
+
+        expect(register.status).toBe(201);
 
         const login = await request(app)
             .post("/auth/login")
             .send({
-                email: "profile@example.com",
+                email,
                 password: "StrongPassword123!",
             });
+
         expect(login.status).toBe(200);
         expect(login.body.data.accessToken).toBeTypeOf("string");
 
         token = login.body.data.accessToken;
 
         const user = await prisma.user.findUnique({
-            where: { email: "profile@example.com" },
+            where: { email },
         });
 
+        expect(user).not.toBeNull();
         userId = user!.id;
+    });
+
+    afterAll(async () => {
+        await prisma.user.deleteMany({
+            where: {
+                email: { in: testEmails },
+            },
+        });
     });
 
     it("should update profile", async () => {
@@ -52,7 +69,7 @@ describe("PATCH /users/me", () => {
         expect(response.status).toBe(200);
         expect(response.body.user).toMatchObject({
             id: userId,
-            email: "profile@example.com",
+            email,
             firstName: "Erfan",
             lastName: "Gholami",
             phone: "09120000000",
@@ -95,9 +112,12 @@ describe("PATCH /users/me", () => {
     });
 
     it("should reject duplicate email", async () => {
+        const duplicateEmail = `duplicate-${randomUUID()}@example.com`;
+        testEmails.push(duplicateEmail);
+
         await prisma.user.create({
             data: {
-                email: "other@example.com",
+                email: duplicateEmail,
                 password: "hashed-password",
             },
         });
@@ -105,7 +125,7 @@ describe("PATCH /users/me", () => {
         const response = await request(app)
             .patch("/users/me")
             .set("Authorization", `Bearer ${token}`)
-            .send({ email: "other@example.com" });
+            .send({ email: duplicateEmail });
 
         expect(response.status).toBe(409);
     });

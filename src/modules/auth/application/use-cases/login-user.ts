@@ -1,6 +1,5 @@
-import type { UserRepository } from "../ports/user.repository.js";
+import { PublicUser, UserRepository } from "../../../user/application/ports/user.repository.js";
 import type { PasswordHasher } from "../ports/password-hasher.js";
-import type { PublicUser } from "../ports/user.repository.js";
 
 interface LoginUserInput {
     email: string;

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createLoginUserUseCase } from "../../../../src/modules/auth/application/use-cases/login-user.js";
-import type { User } from "../../../../src/modules/auth/domain/entities/user.entity.js";
-import type { UserRepository } from "../../../../src/modules/auth/application/ports/user.repository.js";
+import type { User } from "../../../../src/modules/user/domain/entities/user.entity.js";
+import type { UserRepository } from "../../../../src/modules/user/application/ports/user.repository.js";
 import type { PasswordHasher } from "../../../../src/modules/auth/application/ports/password-hasher.js";
 
 const existingUser: User = {

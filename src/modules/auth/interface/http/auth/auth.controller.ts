@@ -3,7 +3,8 @@ import type { Request, Response, NextFunction } from "express";
 import { createRegisterUserUseCase } from "../../../application/use-cases/register-user.js";
 import { createLoginUserUseCase } from "../../../application/use-cases/login-user.js";
 
-import { createPrismaUserRepository } from "../../../infrastructure/persistence/prisma-user.repository.js";
+import { createPrismaUserRepository } from "../../../../user/infrastructure/persistence/prisma-user.repository.js";
+
 import { createPrismaRefreshSessionRepository } from "../../../infrastructure/persistence/prisma-refresh-session.repository.js";
 import { argon2PasswordHasher } from "../../../infrastructure/security/argon2-password-hasher.js";
 

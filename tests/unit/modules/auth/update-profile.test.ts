@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { createUpdateProfile } from "../../../../src/modules/auth/application/use-cases/update-profile.js";
+import { createUpdateProfile } from "../../../../src/modules/user/application/use-cases/update-profile.js";
 
 describe("Update Profile", () => {
     const userRepository = {

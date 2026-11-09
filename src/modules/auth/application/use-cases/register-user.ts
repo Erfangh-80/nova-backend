@@ -2,7 +2,7 @@ import type { PasswordHasher } from "../ports/password-hasher.js";
 import type {
     PublicUser,
     UserRepository,
-} from "../ports/user.repository.js";
+} from "../../../user/application/ports/user.repository.js";
 
 import { emailAlreadyExistsError } from "../../domain/errors/auth.errors.js";
 

@@ -1,29 +1,40 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { randomUUID } from "node:crypto";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import request from "supertest";
 
 import app from "../../../../src/app.js";
 import { prisma } from "../../../../src/config/prisma/prisma.js";
 
 describe("GET /users/me", () => {
-    const email = "current-user@example.com";
+    let email: string;
     const password = "StrongPassword123";
+    const testEmails: string[] = [];
 
-    beforeEach(async () => {
+    beforeEach(() => {
+        email = `current-user-${randomUUID()}@example.com`;
+        testEmails.push(email);
+    });
+
+    afterAll(async () => {
         await prisma.user.deleteMany({
-            where: { email },
+            where: {
+                email: { in: testEmails },
+            },
         });
     });
 
     async function createAuthenticatedUser() {
-        await request(app).post("/auth/register").send({
-            email,
-            password,
-        });
+        const registerResponse = await request(app)
+            .post("/auth/register")
+            .send({ email, password });
 
-        const loginResponse = await request(app).post("/auth/login").send({
-            email,
-            password,
-        });
+        expect(registerResponse.status).toBe(201);
+
+        const loginResponse = await request(app)
+            .post("/auth/login")
+            .send({ email, password });
+
+        expect(loginResponse.status).toBe(200);
 
         return loginResponse.body.data.accessToken as string;
     }
@@ -37,10 +48,7 @@ describe("GET /users/me", () => {
 
         expect(response.status).toBe(200);
 
-        expect(response.body.data).toMatchObject({
-            email: "current-user@example.com",
-        });
-
+        expect(response.body.data).toMatchObject({ email });
         expect(response.body.data.password).toBeUndefined();
     });
 

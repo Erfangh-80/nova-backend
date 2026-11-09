@@ -4,7 +4,7 @@ import { createRegisterUserUseCase } from "../../../../src/modules/auth/applicat
 import type {
     UserRepository,
     PublicUser,
-} from "../../../../src/modules/auth/application/ports/user.repository.js";
+} from "../../../../src/modules/user/application/ports/user.repository.js";
 import type { PasswordHasher } from "../../../../src/modules/auth/application/ports/password-hasher.js";
 
 import { emailAlreadyExistsError } from "../../../../src/modules/auth/domain/errors/auth.errors.js";

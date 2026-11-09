@@ -1,8 +1,8 @@
 import type { Request, Response, NextFunction } from "express";
 
-import type { createGetCurrentUser } from "../../../application/use-cases/get-current-user.js";
-import { createUpdateProfile } from "../../../application/use-cases/update-profile.js";
 import { updateProfileSchema } from "./user.schemas.js";
+import { createGetCurrentUser } from "../../application/use-cases/get-current-user.js";
+import { createUpdateProfile } from "../../application/use-cases/update-profile.js";
 
 type GetCurrentUser = ReturnType<typeof createGetCurrentUser>;
 type UpdateProfile = ReturnType<typeof createUpdateProfile>;
