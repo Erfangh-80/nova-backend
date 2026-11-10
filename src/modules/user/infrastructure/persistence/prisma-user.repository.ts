@@ -2,12 +2,14 @@ import type { PrismaClient } from "../../../../generated/prisma/client.js";
 import { Prisma } from "../../../../generated/prisma/client.js";
 
 import type {
-    CreateUserData,
-    CreateUserResult,
     UserRepository,
     UpdateUserProfileData,
     UpdateUserProfileResult
 } from "../../application/ports/user.repository.js";
+import type {
+    CreateUserData,
+    CreateUserResult,
+} from "../../application/ports/user-authentication.port.js";
 import type { User } from "../../domain/entities/user.entity.js";
 
 export function createPrismaUserRepository(

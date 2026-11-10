@@ -1,10 +1,16 @@
-import type { PasswordHasher } from "../ports/password-hasher.js";
 import type {
-    PublicUser,
     UserRepository,
 } from "../../../user/application/ports/user.repository.js";
 
+
+import type { PasswordHasher } from "../ports/password-hasher.js";
+import type {
+    PublicUser,
+    UserAuthenticationPort,
+} from "../../../user/application/ports/user-authentication.port.js";
+
 import { emailAlreadyExistsError } from "../../domain/errors/auth.errors.js";
+
 
 export interface RegisterUserInput {
     email: string;
@@ -19,7 +25,7 @@ export type RegisterUserResult =
     };
 
 export function createRegisterUserUseCase(
-    users: UserRepository,
+    users: UserAuthenticationPort,
     passwordHasher: PasswordHasher,
 ) {
     return {

@@ -1,9 +1,5 @@
 import type { User } from "../../domain/entities/user.entity.js";
-
-export interface CreateUserData {
-    email: string;
-    passwordHash: string;
-}
+import type { PublicUser, UserAuthenticationPort } from "./user-authentication.port.js";
 
 export interface UpdateUserProfileData {
     firstName?: string;
@@ -33,17 +29,11 @@ export type UpdateUserProfileResult =
         reason: "USER_NOT_FOUND" | "EMAIL_ALREADY_EXISTS";
     };
 
-export type PublicUser = Pick<User, "id" | "email" | "createdAt">;
+export type { PublicUser } from "./user-authentication.port.js";
 
-export type CreateUserResult =
-    | { success: true; user: PublicUser }
-    | { success: false; reason: "EMAIL_ALREADY_EXISTS" };
-
-export interface UserRepository {
-    existsByEmail(email: string): Promise<boolean>;
-    create(data: CreateUserData): Promise<CreateUserResult>;
-    findByEmail(email: string): Promise<User | null>;
+export interface UserRepository extends UserAuthenticationPort {
     findById(id: string): Promise<User | null>;
+
     updateProfile(
         id: string,
         data: UpdateUserProfileData,

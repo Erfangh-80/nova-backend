@@ -1,5 +1,10 @@
-import { PublicUser, UserRepository } from "../../../user/application/ports/user.repository.js";
+import { UserRepository } from "../../../user/application/ports/user.repository.js";
+
 import type { PasswordHasher } from "../ports/password-hasher.js";
+import type {
+    PublicUser,
+    UserAuthenticationPort,
+} from "../../../user/application/ports/user-authentication.port.js";
 
 interface LoginUserInput {
     email: string;
@@ -17,7 +22,7 @@ type LoginUserResult =
     };
 
 export function createLoginUserUseCase(
-    users: UserRepository,
+    users: UserAuthenticationPort,
     passwordHasher: PasswordHasher,
 ) {
     return {
