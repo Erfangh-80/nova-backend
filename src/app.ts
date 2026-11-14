@@ -6,6 +6,7 @@ import healthRouter from "./modules/health/health.routes.js";
 import healthDbRoutes from "./modules/health/health-db.routes.js";
 import authRoutes from "./modules/auth/interface/http/auth.routes.js";
 import { userRoutes } from "./modules/user/interface/http/user.routes.js";
+import { productRoutes } from "./modules/products/interface/http/product.routes.js";
 
 const app: Express = express();
 
@@ -19,6 +20,11 @@ app.use("/auth", authRoutes);
 
 // user
 app.use("/users", userRoutes);
+
+
+// products
+app.use("/products", productRoutes);
+
 
 app.get("/", (_req, res) => {
     res.status(200).json({

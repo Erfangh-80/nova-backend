@@ -8,19 +8,19 @@ datasource db {
 }
 
 model User {
-  id              String           @id @default(uuid())
-  email           String           @unique
-  password        String
+  id       String @id @default(uuid())
+  email    String @unique
+  password String
 
-  firstName       String?
-  lastName        String?
-  address         String?
-  nationalCode    String?
-  postalCode      String?
-  phone           String?
+  firstName    String?
+  lastName     String?
+  address      String?
+  nationalCode String?
+  postalCode   String?
+  phone        String?
 
-  createdAt       DateTime         @default(now())
-  updatedAt       DateTime         @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   refreshSessions RefreshSession[]
 }
@@ -37,4 +37,65 @@ model RefreshSession {
 
   @@index([userId])
   @@index([expiresAt])
+}
+
+enum ProductStatus {
+  DRAFT
+  PUBLISHED
+}
+
+model Product {
+  id          String  @id @default(uuid())
+  name        String
+  slug        String  @unique
+  description String?
+  price       Decimal @db.Decimal(14, 2)
+  stock       Int     @default(0)
+
+  status   ProductStatus @default(DRAFT)
+  isActive Boolean       @default(true)
+
+  categoryId String
+  category   Category @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+
+  images ProductImage[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([categoryId])
+  @@index([status, isActive])
+}
+
+model Category {
+  id          String  @id @default(uuid())
+  name        String
+  slug        String  @unique
+  description String?
+
+  parentId String?
+  parent   Category?  @relation("CategoryHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
+  children Category[] @relation("CategoryHierarchy")
+
+  products Product[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([parentId])
+}
+
+model ProductImage {
+  id         String  @id @default(uuid())
+  productId  String
+  storageKey String
+  altText    String?
+  sortOrder  Int     @default(0)
+  isPrimary  Boolean @default(false)
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@index([productId])
 }
