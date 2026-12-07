@@ -11,6 +11,7 @@ import { categoryRoutes } from "./modules/category/interface/http/category.route
 import { productImageRoutes } from "./modules/product-image/interface/http/product-image.routes.js";
 import { userSecurityRoutes } from "./modules/user/interface/http/user-security.routes.js";
 import { addressRoutes } from "./modules/user/interface/http/address.routes.js";
+import { favoriteRoutes } from "./modules/favorite/interface/http/favorite.routes.js";
 
 const app: Express = express();
 
@@ -30,9 +31,13 @@ app.use("/users", addressRoutes);
 // products
 app.use("/products", productRoutes);
 
+// favorites
+app.use("/favorites", favoriteRoutes);
+
 // categories
 app.use("/categories", categoryRoutes);
 
+// images products
 app.use(productImageRoutes);
 
 app.get("/", (_req, res) => {
