@@ -20,6 +20,7 @@ model User {
   phone        String?
 
   emailVerifiedAt DateTime?
+  cart Cart?
 
   refreshSessions         RefreshSession[]
   addresses               Address[]
@@ -103,6 +104,7 @@ model Product {
 
   images ProductImage[]
   favorites Favorite[]
+  cartItems CartItem[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -156,5 +158,30 @@ model ProductImage {
 
   createdAt DateTime @default(now())
 
+  @@index([productId])
+}
+
+model Cart {
+  id        String     @id @default(uuid())
+  userId    String     @unique
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items     CartItem[]
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+}
+
+model CartItem {
+  id        String   @id @default(uuid())
+  cartId    String
+  productId String
+  quantity  Int      @default(1)
+
+  cart      Cart     @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([cartId, productId])
   @@index([productId])
 }

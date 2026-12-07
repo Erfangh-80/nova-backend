@@ -12,6 +12,7 @@ import { productImageRoutes } from "./modules/product-image/interface/http/produ
 import { userSecurityRoutes } from "./modules/user/interface/http/user-security.routes.js";
 import { addressRoutes } from "./modules/user/interface/http/address.routes.js";
 import { favoriteRoutes } from "./modules/favorite/interface/http/favorite.routes.js";
+import { cartRoutes } from "./modules/cart/interface/http/cart.routes.js";
 
 const app: Express = express();
 
@@ -39,6 +40,9 @@ app.use("/categories", categoryRoutes);
 
 // images products
 app.use(productImageRoutes);
+
+// cart
+app.use("/cart", cartRoutes);
 
 app.get("/", (_req, res) => {
     res.status(200).json({
