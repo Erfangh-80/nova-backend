@@ -21,6 +21,7 @@ export type UpdateUserProfileResult =
             nationalCode: string | null;
             postalCode: string | null;
             phone: string | null;
+            emailVerifiedAt: Date | null;
             updatedAt: Date;
         };
     }

@@ -9,6 +9,8 @@ import { userRoutes } from "./modules/user/interface/http/user.routes.js";
 import { productRoutes } from "./modules/products/interface/http/product.routes.js";
 import { categoryRoutes } from "./modules/category/interface/http/category.routes.js";
 import { productImageRoutes } from "./modules/product-image/interface/http/product-image.routes.js";
+import { userSecurityRoutes } from "./modules/user/interface/http/user-security.routes.js";
+import { addressRoutes } from "./modules/user/interface/http/address.routes.js";
 
 const app: Express = express();
 
@@ -22,6 +24,8 @@ app.use("/auth", authRoutes);
 
 // user
 app.use("/users", userRoutes);
+app.use("/users", userSecurityRoutes);
+app.use("/users", addressRoutes);
 
 // products
 app.use("/products", productRoutes);

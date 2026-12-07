@@ -24,13 +24,37 @@ export function createPrismaUserRepository(
 
             return user !== null;
         },
-        async updateProfile(id: string, data: UpdateUserProfileData): Promise<UpdateUserProfileResult> {
+        async updateProfile(
+            id: string,
+            data: UpdateUserProfileData,
+        ): Promise<UpdateUserProfileResult> {
             try {
+                const currentUser = await prisma.user.findUnique({
+                    where: { id },
+                    select: { email: true },
+                });
+
+                if (!currentUser) {
+                    return {
+                        success: false,
+                        reason: "USER_NOT_FOUND",
+                    };
+                }
+
+                const normalizedEmail = data.email?.trim().toLowerCase();
+
+                const emailChanged =
+                    normalizedEmail !== undefined &&
+                    normalizedEmail !== currentUser.email;
+
                 const user = await prisma.user.update({
                     where: { id },
                     data: {
                         ...data,
-                        email: data.email?.trim().toLowerCase(),
+                        email: normalizedEmail,
+                        ...(emailChanged
+                            ? { emailVerifiedAt: null }
+                            : {}),
                     },
                     select: {
                         id: true,
@@ -41,12 +65,16 @@ export function createPrismaUserRepository(
                         nationalCode: true,
                         postalCode: true,
                         phone: true,
+                        emailVerifiedAt: true,
                         createdAt: true,
                         updatedAt: true,
                     },
                 });
 
-                return { success: true, user };
+                return {
+                    success: true,
+                    user,
+                };
             } catch (error) {
                 if (
                     typeof error === "object" &&
