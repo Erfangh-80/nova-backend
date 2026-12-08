@@ -61,6 +61,14 @@ describe("Favorites API", () => {
             });
 
         expect(firstRegister.status).toBe(201);
+        await prisma.user.update({
+            where: {
+                email: userOneEmail,
+            },
+            data: {
+                role: "ADMIN",
+            },
+        });
 
         const firstLogin = await request(app)
             .post("/auth/login")

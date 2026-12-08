@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import request from "supertest";
 
 import app from "../../../../src/app.js";
@@ -21,19 +21,22 @@ if (databaseName !== "nova_test_db") {
 }
 
 const suffix = randomUUID();
-const email = `product-image-${suffix}@example.com`;
+const email = `product-image-admin-${suffix}@example.com`;
+const userEmail = `product-image-user-${suffix}@example.com`;
 const password = "StrongPassword123!";
 
 let accessToken = "";
+let userAccessToken = "";
+
 let categoryId = "";
 let productId = "";
 let anotherProductId = "";
 
 const imageIds: string[] = [];
 
-function auth() {
+function auth(token = accessToken) {
     return {
-        Authorization: `Bearer ${accessToken}`,
+        Authorization: `Bearer ${token}`,
     };
 }
 
@@ -52,6 +55,8 @@ async function createImage(storageKey: string) {
 
 describe("Product Images API", () => {
     beforeAll(async () => {
+        await prisma.$connect();
+
         const registerResponse = await request(app)
             .post("/auth/register")
             .send({
@@ -60,6 +65,11 @@ describe("Product Images API", () => {
             });
 
         expect(registerResponse.status).toBe(201);
+
+        await prisma.user.update({
+            where: { email },
+            data: { role: "ADMIN" },
+        });
 
         const loginResponse = await request(app)
             .post("/auth/login")
@@ -71,6 +81,26 @@ describe("Product Images API", () => {
         expect(loginResponse.status).toBe(200);
 
         accessToken = loginResponse.body.data.accessToken;
+
+        const userRegisterResponse = await request(app)
+            .post("/auth/register")
+            .send({
+                email: userEmail,
+                password,
+            });
+
+        expect(userRegisterResponse.status).toBe(201);
+
+        const userLoginResponse = await request(app)
+            .post("/auth/login")
+            .send({
+                email: userEmail,
+                password,
+            });
+
+        expect(userLoginResponse.status).toBe(200);
+
+        userAccessToken = userLoginResponse.body.data.accessToken;
 
         const categoryResponse = await request(app)
             .post("/categories")
@@ -118,31 +148,41 @@ describe("Product Images API", () => {
     });
 
     afterAll(async () => {
-        await prisma.productImage.deleteMany({
-            where: {
-                productId: {
-                    in: [productId, anotherProductId].filter(Boolean),
-                },
-            },
-        });
+        try {
+            const productIds = [productId, anotherProductId].filter(Boolean);
 
-        await prisma.product.deleteMany({
-            where: {
-                id: {
-                    in: [productId, anotherProductId].filter(Boolean),
+            await prisma.productImage.deleteMany({
+                where: {
+                    productId: {
+                        in: productIds,
+                    },
                 },
-            },
-        });
-
-        if (categoryId) {
-            await prisma.category.deleteMany({
-                where: { id: categoryId },
             });
-        }
 
-        await prisma.user.deleteMany({
-            where: { email },
-        });
+            await prisma.product.deleteMany({
+                where: {
+                    id: {
+                        in: productIds,
+                    },
+                },
+            });
+
+            if (categoryId) {
+                await prisma.category.deleteMany({
+                    where: { id: categoryId },
+                });
+            }
+
+            await prisma.user.deleteMany({
+                where: {
+                    email: {
+                        in: [email, userEmail],
+                    },
+                },
+            });
+        } finally {
+            await prisma.$disconnect();
+        }
     });
 
     it("requires authentication when adding an image", async () => {
@@ -263,6 +303,50 @@ describe("Product Images API", () => {
             .set(auth());
 
         expect(response.status).toBe(404);
+    });
+
+    it("rejects regular users from all image mutations", async () => {
+        const imageId = imageIds[0];
+
+        const createResponse = await request(app)
+            .post(`/products/${productId}/images`)
+            .set(auth(userAccessToken))
+            .send({
+                storageKey: "products/forbidden.webp",
+            });
+
+        expect(createResponse.status).toBe(403);
+        expect(createResponse.body.error.code).toBe("FORBIDDEN");
+
+        const updateResponse = await request(app)
+            .patch(`/products/${productId}/images/${imageId}`)
+            .set(auth(userAccessToken))
+            .send({
+                altText: "Unauthorized update",
+            });
+
+        expect(updateResponse.status).toBe(403);
+        expect(updateResponse.body.error.code).toBe("FORBIDDEN");
+
+        const primaryResponse = await request(app)
+            .patch(`/products/${productId}/images/${imageId}/primary`)
+            .set(auth(userAccessToken));
+
+        expect(primaryResponse.status).toBe(403);
+        expect(primaryResponse.body.error.code).toBe("FORBIDDEN");
+
+        const deleteResponse = await request(app)
+            .delete(`/products/${productId}/images/${imageId}`)
+            .set(auth(userAccessToken));
+
+        expect(deleteResponse.status).toBe(403);
+        expect(deleteResponse.body.error.code).toBe("FORBIDDEN");
+
+        const image = await prisma.productImage.findUnique({
+            where: { id: imageId },
+        });
+
+        expect(image).not.toBeNull();
     });
 
     it("deletes an image and promotes a replacement when needed", async () => {

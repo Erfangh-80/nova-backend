@@ -3,6 +3,7 @@ import { Router } from "express";
 import { prisma } from "../../../../config/prisma/prisma.js";
 
 import { authMiddleware } from "../../../auth/interface/http/auth.middleware.js";
+import { adminMiddleware } from "../../../admin/interface/http/admin.middleware.js";
 
 import { createPrismaProductRepository } from "../../infrastructure/persistence/prisma-product.repository.js";
 
@@ -26,14 +27,30 @@ const controller = createProductController(
     deleteProduct(repository),
 );
 
+// Public routes
 router.get("/", controller.list);
-
 router.get("/:id", controller.get);
 
-router.post("/", authMiddleware, controller.create);
+// Admin-only mutations
+router.post(
+    "/",
+    authMiddleware,
+    adminMiddleware,
+    controller.create,
+);
 
-router.patch("/:id", authMiddleware, controller.update);
+router.patch(
+    "/:id",
+    authMiddleware,
+    adminMiddleware,
+    controller.update,
+);
 
-router.delete("/:id", authMiddleware, controller.delete);
+router.delete(
+    "/:id",
+    authMiddleware,
+    adminMiddleware,
+    controller.delete,
+);
 
 export { router as productRoutes };

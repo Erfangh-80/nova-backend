@@ -11,10 +11,7 @@ import {
 } from "vitest";
 
 import app from "../../../../src/app.js";
-
-import {
-    prisma,
-} from "../../../../src/config/prisma/prisma.js";
+import { prisma } from "../../../../src/config/prisma/prisma.js";
 
 const connectionString = process.env.DATABASE_URL;
 
@@ -33,14 +30,50 @@ if (databaseName !== "nova_test_db") {
 const suffix = randomUUID();
 
 const email = `product-api-${suffix}@example.com`;
-
 const password = "StrongPassword123!";
 
 const categoryId = randomUUID();
 
 const createdProductIds: string[] = [];
+const extraUserEmails: string[] = [];
 
 let accessToken: string;
+
+async function createAuthenticatedUser(
+    role: "USER" | "ADMIN" = "USER",
+): Promise<{ email: string; accessToken: string }> {
+    const userEmail = `admin-access-${randomUUID()}@example.com`;
+
+    const register = await request(app)
+        .post("/auth/register")
+        .send({
+            email: userEmail,
+            password,
+        });
+
+    expect(register.status).toBe(201);
+
+    await prisma.user.update({
+        where: { email: userEmail },
+        data: { role },
+    });
+
+    const login = await request(app)
+        .post("/auth/login")
+        .send({
+            email: userEmail,
+            password,
+        });
+
+    expect(login.status).toBe(200);
+
+    extraUserEmails.push(userEmail);
+
+    return {
+        email: userEmail,
+        accessToken: login.body.data.accessToken as string,
+    };
+}
 
 async function createProduct(
     payload: Record<string, unknown> = {},
@@ -88,6 +121,11 @@ describe("Products API", () => {
 
         expect(register.status).toBe(201);
 
+        await prisma.user.update({
+            where: { email },
+            data: { role: "ADMIN" },
+        });
+
         const login = await request(app)
             .post("/auth/login")
             .send({
@@ -112,6 +150,16 @@ describe("Products API", () => {
                 });
             }
 
+            if (extraUserEmails.length) {
+                await prisma.user.deleteMany({
+                    where: {
+                        email: {
+                            in: extraUserEmails,
+                        },
+                    },
+                });
+            }
+
             await prisma.user.deleteMany({
                 where: { email },
             });
@@ -124,15 +172,166 @@ describe("Products API", () => {
         }
     });
 
+    // Authentication and authorization
+
     it("requires authentication for product mutations", async () => {
         const response = await request(app)
             .post("/products")
             .send({});
 
         expect(response.status).toBe(401);
-
         expect(response.body.error.code).toBe("UNAUTHORIZED");
     });
+
+    it("rejects regular users from product mutations", async () => {
+        const user = await createAuthenticatedUser("USER");
+
+        const response = await request(app)
+            .post("/products")
+            .set("Authorization", `Bearer ${user.accessToken}`)
+            .send({});
+
+        expect(response.status).toBe(403);
+        expect(response.body.error.code).toBe("FORBIDDEN");
+    });
+
+    it("rejects regular users from updating products without changing product data", async () => {
+        const user = await createAuthenticatedUser("USER");
+
+        const created = await createProduct();
+
+        expect(created.status).toBe(201);
+
+        const productId = created.body.data.id as string;
+
+        const productBefore = await prisma.product.findUnique({
+            where: { id: productId },
+            select: {
+                name: true,
+                slug: true,
+                description: true,
+                price: true,
+                stock: true,
+                status: true,
+                isActive: true,
+                categoryId: true,
+            },
+        });
+
+        expect(productBefore).not.toBeNull();
+
+        const response = await request(app)
+            .patch(`/products/${productId}`)
+            .set("Authorization", `Bearer ${user.accessToken}`)
+            .send({
+                name: "Unauthorized Product Update",
+                description: "This update must not be applied",
+                price: "9999999",
+                stock: 0,
+                isActive: false,
+            });
+
+        expect(response.status).toBe(403);
+        expect(response.body.error.code).toBe("FORBIDDEN");
+
+        const productAfter = await prisma.product.findUnique({
+            where: { id: productId },
+            select: {
+                name: true,
+                slug: true,
+                description: true,
+                price: true,
+                stock: true,
+                status: true,
+                isActive: true,
+                categoryId: true,
+            },
+        });
+
+        expect(productAfter).toEqual(productBefore);
+    });
+
+    it("rejects regular users from deleting products without deleting the product", async () => {
+        const user = await createAuthenticatedUser("USER");
+
+        const created = await createProduct();
+
+        expect(created.status).toBe(201);
+
+        const productId = created.body.data.id as string;
+
+        const productBefore = await prisma.product.findUnique({
+            where: { id: productId },
+        });
+
+        expect(productBefore).not.toBeNull();
+
+        const response = await request(app)
+            .delete(`/products/${productId}`)
+            .set("Authorization", `Bearer ${user.accessToken}`);
+
+        expect(response.status).toBe(403);
+        expect(response.body.error.code).toBe("FORBIDDEN");
+
+        const productAfter = await prisma.product.findUnique({
+            where: { id: productId },
+        });
+
+        expect(productAfter).not.toBeNull();
+        expect(productAfter).toEqual(productBefore);
+    });
+
+    it("rejects inactive administrators", async () => {
+        const admin = await createAuthenticatedUser("ADMIN");
+
+        await prisma.user.update({
+            where: { email: admin.email },
+            data: { isActive: false },
+        });
+
+        const response = await request(app)
+            .post("/products")
+            .set("Authorization", `Bearer ${admin.accessToken}`)
+            .send({});
+
+        expect(response.status).toBe(401);
+        expect(response.body.error.code).toBe("UNAUTHORIZED");
+    });
+
+    it("rejects deleted administrators", async () => {
+        const admin = await createAuthenticatedUser("ADMIN");
+
+        await prisma.user.delete({
+            where: { email: admin.email },
+        });
+
+        const response = await request(app)
+            .post("/products")
+            .set("Authorization", `Bearer ${admin.accessToken}`)
+            .send({});
+
+        expect(response.status).toBe(401);
+        expect(response.body.error.code).toBe("UNAUTHORIZED");
+    });
+
+    it("uses the current database role instead of the role at login time", async () => {
+        const admin = await createAuthenticatedUser("ADMIN");
+
+        await prisma.user.update({
+            where: { email: admin.email },
+            data: { role: "USER" },
+        });
+
+        const response = await request(app)
+            .post("/products")
+            .set("Authorization", `Bearer ${admin.accessToken}`)
+            .send({});
+
+        expect(response.status).toBe(403);
+        expect(response.body.error.code).toBe("FORBIDDEN");
+    });
+
+    // Product validation
 
     it("validates create payload", async () => {
         const response = await request(app)
@@ -147,9 +346,10 @@ describe("Products API", () => {
             });
 
         expect(response.status).toBe(400);
-
         expect(response.body.error.code).toBe("VALIDATION_ERROR");
     });
+
+    // Product CRUD
 
     it("creates, retrieves, lists, updates and deletes a product", async () => {
         const created = await createProduct();
@@ -172,7 +372,6 @@ describe("Products API", () => {
             .get(`/products/${id}`);
 
         expect(fetched.status).toBe(200);
-
         expect(fetched.body.data.id).toBe(id);
 
         const listed = await request(app)
@@ -234,7 +433,6 @@ describe("Products API", () => {
             .get(`/products/${id}`);
 
         expect(missing.status).toBe(404);
-
         expect(missing.body.error.code).toBe("PRODUCT_NOT_FOUND");
     });
 
@@ -248,7 +446,6 @@ describe("Products API", () => {
         const second = await createProduct({ slug });
 
         expect(second.status).toBe(409);
-
         expect(second.body.error.code).toBe("SLUG_ALREADY_EXISTS");
     });
 
@@ -275,7 +472,6 @@ describe("Products API", () => {
         );
 
         expect(ids).not.toContain(draft.body.data.id);
-
         expect(ids).not.toContain(inactive.body.data.id);
 
         const hiddenDraft = await request(app)
@@ -285,7 +481,6 @@ describe("Products API", () => {
             .get(`/products/${inactive.body.data.id}`);
 
         expect(hiddenDraft.status).toBe(404);
-
         expect(hiddenInactive.status).toBe(404);
     });
 
@@ -298,7 +493,6 @@ describe("Products API", () => {
             });
 
         expect(update.status).toBe(404);
-
         expect(update.body.error.code).toBe("PRODUCT_NOT_FOUND");
 
         const invalidCategory = await createProduct({
@@ -306,7 +500,6 @@ describe("Products API", () => {
         });
 
         expect(invalidCategory.status).toBe(404);
-
         expect(invalidCategory.body.error.code).toBe("CATEGORY_NOT_FOUND");
     });
 });

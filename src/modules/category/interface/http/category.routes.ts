@@ -2,6 +2,7 @@ import { Router } from "express";
 
 import { prisma } from "../../../../config/prisma/prisma.js";
 import { authMiddleware } from "../../../auth/interface/http/auth.middleware.js";
+import { adminMiddleware } from "../../../admin/interface/http/admin.middleware.js";
 
 import { createPrismaCategoryRepository } from "../../infrastructure/persistence/prisma-category.repository.js";
 
@@ -34,9 +35,26 @@ router.get("/", controller.list);
 router.get("/slug/:slug", controller.getBySlug);
 router.get("/:id", controller.get);
 
-// Authenticated mutations
-router.post("/", authMiddleware, controller.create);
-router.patch("/:id", authMiddleware, controller.update);
-router.delete("/:id", authMiddleware, controller.delete);
+// Admin-only mutations
+router.post(
+    "/",
+    authMiddleware,
+    adminMiddleware,
+    controller.create,
+);
+
+router.patch(
+    "/:id",
+    authMiddleware,
+    adminMiddleware,
+    controller.update,
+);
+
+router.delete(
+    "/:id",
+    authMiddleware,
+    adminMiddleware,
+    controller.delete,
+);
 
 export { router as categoryRoutes };

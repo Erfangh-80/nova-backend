@@ -71,6 +71,14 @@ describe("Cart API Integration", () => {
             .send(userOne);
 
         expect(registerUserOne.status).toBe(201);
+        await prisma.user.update({
+            where: {
+                email: userOne.email,
+            },
+            data: {
+                role: "ADMIN"
+            },
+        });
 
         const registerUserTwo = await request(app)
             .post("/auth/register")
