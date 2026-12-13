@@ -33,6 +33,7 @@ model User {
   addresses               Address[]
   emailVerificationTokens EmailVerificationToken[]
   favorites               Favorite[]
+  orders Order[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -112,6 +113,7 @@ model Product {
   images ProductImage[]
   favorites Favorite[]
   cartItems CartItem[]
+  orderItems OrderItem[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -190,5 +192,71 @@ model CartItem {
   updatedAt DateTime @updatedAt
 
   @@unique([cartId, productId])
+  @@index([productId])
+}
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  PROCESSING
+  SHIPPED
+  DELIVERED
+  CANCELLED
+}
+
+model Order {
+  id          String      @id @default(uuid())
+  orderNumber String      @unique
+  userId      String
+  status      OrderStatus @default(PENDING)
+
+  // Price snapshot
+  subtotal    Decimal @db.Decimal(14, 2)
+  shippingCost Decimal @default(0) @db.Decimal(14, 2)
+  total       Decimal @db.Decimal(14, 2)
+
+  // Address snapshot
+  receiverName  String
+  receiverPhone String
+  province      String
+  city          String
+  address       String
+  postalCode    String
+  unit          String?
+  plaque        String?
+
+  user  User        @relation(fields: [userId], references: [id], onDelete: Restrict)
+  items OrderItem[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  cancelledAt DateTime?
+
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
+}
+
+model OrderItem {
+  id String @id @default(uuid())
+
+  orderId   String
+  productId String?
+
+  // Product snapshot
+  productName String
+  productSlug String
+
+  unitPrice Decimal @db.Decimal(14, 2)
+  quantity  Int
+  lineTotal Decimal @db.Decimal(14, 2)
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  // Keep the historical item even if the product is deleted.
+  product Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+
+  @@index([orderId])
   @@index([productId])
 }
