@@ -1,0 +1,358 @@
+products:
+  get:
+    operationId: listProducts
+    tags:
+      - Products
+    summary: List published products
+    description: >-
+      Public paginated listing. The controller always forces status PUBLISHED
+      and isActive true; draft and inactive products are never returned. The
+      query schema is strict: unknown query parameters return 400 VALIDATION_ERROR.
+    security: []
+    parameters:
+      - $ref: "../schemas/common.yaml#/parameters/PageParam"
+      - $ref: "../schemas/common.yaml#/parameters/LimitParam"
+      - $ref: "../schemas/common.yaml#/parameters/SearchParam"
+      - $ref: "../schemas/common.yaml#/parameters/ProductCategoryIdParam"
+      - $ref: "../schemas/common.yaml#/parameters/ProductSortParam"
+    responses:
+      '200':
+        description: Paginated product list.
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/product.yaml#/ProductListResponse"
+            examples:
+              list:
+                summary: Product page
+                value:
+                  data:
+                    - id: "c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f"
+                      name: Mechanical Keyboard
+                      slug: mechanical-keyboard
+                      description: A mechanical keyboard
+                      price: "1250000"
+                      stock: 10
+                      status: PUBLISHED
+                      isActive: true
+                      categoryId: "b1c2d3e4-f5a6-4b7c-8d9e-0f1a2b3c4d5e"
+                      createdAt: "2026-12-16T09:10:00.000Z"
+                      updatedAt: "2026-12-16T09:10:00.000Z"
+                  meta:
+                    page: 1
+                    limit: 20
+                    total: 1
+                    totalPages: 1
+      '400':
+        $ref: "../schemas/common.yaml#/responses/FieldValidationError"
+      '500':
+        $ref: "../schemas/common.yaml#/responses/InternalServerError"
+  post:
+    operationId: createProduct
+    tags:
+      - Products
+    summary: Create a product
+    description: >-
+      Admin-only. Requires a valid Bearer token and an active user whose current
+      database role is ADMIN. Strict body. Price accepts string or number.
+    security:
+      - bearerAuth: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/product.yaml#/CreateProductRequest"
+          examples:
+            create:
+              summary: New product
+              value:
+                name: Mechanical Keyboard
+                slug: mechanical-keyboard
+                description: A mechanical keyboard
+                price: "1250000.00"
+                stock: 10
+                status: PUBLISHED
+                isActive: true
+                categoryId: "b1c2d3e4-f5a6-4b7c-8d9e-0f1a2b3c4d5e"
+    responses:
+      '201':
+        description: Product created. Price is returned as a variable decimal string.
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/product.yaml#/ProductResponse"
+            examples:
+              created:
+                summary: Created product
+                value:
+                  data:
+                    id: "c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f"
+                    name: Mechanical Keyboard
+                    slug: mechanical-keyboard
+                    description: A mechanical keyboard
+                    price: "1250000"
+                    stock: 10
+                    status: PUBLISHED
+                    isActive: true
+                    categoryId: "b1c2d3e4-f5a6-4b7c-8d9e-0f1a2b3c4d5e"
+                    createdAt: "2026-12-16T09:10:00.000Z"
+                    updatedAt: "2026-12-16T09:10:00.000Z"
+      '400':
+        description: VALIDATION_ERROR (strict body) or INVALID_PRICE / INVALID_STOCK.
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - $ref: "../schemas/common.yaml#/FieldValidationErrorResponse"
+                - $ref: "../schemas/common.yaml#/CodeOnlyErrorResponse"
+            examples:
+              validationError:
+                summary: Validation error
+                value:
+                  error:
+                    code: VALIDATION_ERROR
+                    details:
+                      price:
+                        - Invalid price format
+              invalidPrice:
+                summary: Invalid price
+                value:
+                  error:
+                    code: INVALID_PRICE
+              invalidStock:
+                summary: Invalid stock
+                value:
+                  error:
+                    code: INVALID_STOCK
+      '401':
+        $ref: "../schemas/common.yaml#/responses/Unauthorized"
+      '403':
+        $ref: "../schemas/common.yaml#/responses/Forbidden"
+      '404':
+        description: Category not found (CATEGORY_NOT_FOUND).
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/common.yaml#/CodeOnlyErrorResponse"
+            examples:
+              categoryNotFound:
+                summary: Category not found
+                value:
+                  error:
+                    code: CATEGORY_NOT_FOUND
+      '409':
+        description: Product slug already exists (SLUG_ALREADY_EXISTS).
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/common.yaml#/CodeOnlyErrorResponse"
+            examples:
+              slugExists:
+                summary: Duplicate slug
+                value:
+                  error:
+                    code: SLUG_ALREADY_EXISTS
+      '500':
+        $ref: "../schemas/common.yaml#/responses/InternalServerError"
+
+productById:
+  parameters:
+    - $ref: "../schemas/common.yaml#/parameters/ProductIdPathParam"
+  get:
+    operationId: getProduct
+    tags:
+      - Products
+    summary: Get a published product
+    description: >-
+      Public lookup. Returns 404 PRODUCT_NOT_FOUND when the product does not
+      exist or is not PUBLISHED and active. The route does not validate UUID format.
+    security: []
+    responses:
+      '200':
+        description: Product found and publicly visible.
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/product.yaml#/ProductResponse"
+            examples:
+              found:
+                summary: Product
+                value:
+                  data:
+                    id: "c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f"
+                    name: Mechanical Keyboard
+                    slug: mechanical-keyboard
+                    description: A mechanical keyboard
+                    price: "1250000"
+                    stock: 10
+                    status: PUBLISHED
+                    isActive: true
+                    categoryId: "b1c2d3e4-f5a6-4b7c-8d9e-0f1a2b3c4d5e"
+                    createdAt: "2026-12-16T09:10:00.000Z"
+                    updatedAt: "2026-12-16T09:10:00.000Z"
+      '404':
+        description: Product not found or not publicly visible (PRODUCT_NOT_FOUND).
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/common.yaml#/CodeOnlyErrorResponse"
+            examples:
+              notFound:
+                summary: Product not found
+                value:
+                  error:
+                    code: PRODUCT_NOT_FOUND
+      '500':
+        $ref: "../schemas/common.yaml#/responses/InternalServerError"
+  patch:
+    operationId: updateProduct
+    tags:
+      - Products
+    summary: Update a product
+    description: >-
+      Admin-only. Strict body with at least one field. Price accepts string or
+      number. The path id is not format-validated.
+    security:
+      - bearerAuth: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/product.yaml#/UpdateProductRequest"
+          examples:
+            update:
+              summary: Update name and stock
+              value:
+                name: Updated Keyboard
+                stock: 4
+                isActive: false
+    responses:
+      '200':
+        description: Product updated.
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/product.yaml#/ProductResponse"
+            examples:
+              updated:
+                summary: Updated product
+                value:
+                  data:
+                    id: "c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f"
+                    name: Updated Keyboard
+                    slug: mechanical-keyboard
+                    description: A mechanical keyboard
+                    price: "1250000"
+                    stock: 4
+                    status: PUBLISHED
+                    isActive: false
+                    categoryId: "b1c2d3e4-f5a6-4b7c-8d9e-0f1a2b3c4d5e"
+                    createdAt: "2026-12-16T09:10:00.000Z"
+                    updatedAt: "2026-12-16T09:40:00.000Z"
+      '400':
+        description: VALIDATION_ERROR (strict body) or INVALID_PRICE / INVALID_STOCK.
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - $ref: "../schemas/common.yaml#/FieldValidationErrorResponse"
+                - $ref: "../schemas/common.yaml#/CodeOnlyErrorResponse"
+            examples:
+              validationError:
+                summary: Validation error
+                value:
+                  error:
+                    code: VALIDATION_ERROR
+                    details:
+                      stock:
+                        - Too small: expected number to be >=0
+              invalidPrice:
+                summary: Invalid price
+                value:
+                  error:
+                    code: INVALID_PRICE
+              invalidStock:
+                summary: Invalid stock
+                value:
+                  error:
+                    code: INVALID_STOCK
+      '401':
+        $ref: "../schemas/common.yaml#/responses/Unauthorized"
+      '403':
+        $ref: "../schemas/common.yaml#/responses/Forbidden"
+      '404':
+        description: Product not found (PRODUCT_NOT_FOUND) or category not found (CATEGORY_NOT_FOUND).
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/common.yaml#/CodeOnlyErrorResponse"
+            examples:
+              productNotFound:
+                summary: Product not found
+                value:
+                  error:
+                    code: PRODUCT_NOT_FOUND
+              categoryNotFound:
+                summary: Category not found
+                value:
+                  error:
+                    code: CATEGORY_NOT_FOUND
+      '409':
+        description: Product slug already exists (SLUG_ALREADY_EXISTS).
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/common.yaml#/CodeOnlyErrorResponse"
+            examples:
+              slugExists:
+                summary: Duplicate slug
+                value:
+                  error:
+                    code: SLUG_ALREADY_EXISTS
+      '500':
+        $ref: "../schemas/common.yaml#/responses/InternalServerError"
+  delete:
+    operationId: deleteProduct
+    tags:
+      - Products
+    summary: Delete a product
+    description: >-
+      Admin-only. Returns 200 with a deletion marker. A Prisma foreign-key
+      restriction (for example a product present in a cart) reaches the global
+      handler as 500.
+    security:
+      - bearerAuth: []
+    responses:
+      '200':
+        description: Product deleted.
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/product.yaml#/ProductDeletedResponse"
+            examples:
+              deleted:
+                summary: Deleted product
+                value:
+                  data:
+                    id: "c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f"
+                    deleted: true
+      '401':
+        $ref: "../schemas/common.yaml#/responses/Unauthorized"
+      '403':
+        $ref: "../schemas/common.yaml#/responses/Forbidden"
+      '404':
+        description: Product not found (PRODUCT_NOT_FOUND).
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/common.yaml#/CodeOnlyErrorResponse"
+            examples:
+              notFound:
+                summary: Product not found
+                value:
+                  error:
+                    code: PRODUCT_NOT_FOUND
+      '500':
+        $ref: "../schemas/common.yaml#/responses/InternalServerError"

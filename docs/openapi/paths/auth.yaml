@@ -1,0 +1,204 @@
+register:
+  post:
+    operationId: registerUser
+    tags:
+      - Auth
+    summary: Register a new user
+    description: >-
+      Creates a user with role USER and isActive true. Password is hashed with
+      argon2. No access token or cookie is returned. The body is non-strict;
+      unknown properties are accepted and stripped.
+    security: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/auth.yaml#/RegisterRequest"
+          examples:
+            register:
+              summary: Register credentials
+              value:
+                email: "  User@Example.com  "
+                password: "SecurePass123!"
+    responses:
+      '201':
+        description: User created. Returns public user fields only.
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/auth.yaml#/PublicUserResponse"
+            examples:
+              created:
+                summary: Registered user
+                value:
+                  data:
+                    id: "8f14e45f-ceea-4e7a-9b0b-2c1f0e6c9a11"
+                    email: "user@example.com"
+                    createdAt: "2026-12-16T10:00:00.000Z"
+      '400':
+        $ref: "../schemas/common.yaml#/responses/AuthValidationError"
+      '409':
+        description: Email already exists.
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/common.yaml#/ErrorResponse"
+            examples:
+              emailExists:
+                summary: Duplicate email
+                value:
+                  error:
+                    code: EMAIL_ALREADY_EXISTS
+                    message: Email already exists
+      '500':
+        $ref: "../schemas/common.yaml#/responses/InternalServerError"
+
+login:
+  post:
+    operationId: loginUser
+    tags:
+      - Auth
+    summary: Log in and start a session
+    description: >-
+      Verifies email and password, creates a refresh session in the database,
+      returns an access token and sets the HttpOnly refreshToken cookie. The
+      route does not check isActive, so inactive users can also log in.
+    security: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/auth.yaml#/LoginRequest"
+          examples:
+            login:
+              summary: Login credentials
+              value:
+                email: "user@example.com"
+                password: "SecurePass123!"
+    responses:
+      '200':
+        description: Login succeeded. A refreshToken cookie is set.
+        headers:
+          Set-Cookie:
+            description: >-
+              refreshToken=<opaque token>; HttpOnly; SameSite=Lax; Path=/auth;
+              Max-Age=604800. Secure is added only when NODE_ENV is production.
+            schema:
+              type: string
+            example: "refreshToken=EXAMPLE_REFRESH_TOKEN; Max-Age=604800; Path=/auth; HttpOnly; SameSite=Lax"
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/auth.yaml#/LoginResponse"
+            examples:
+              loggedIn:
+                summary: Login response
+                value:
+                  data:
+                    user:
+                      id: "8f14e45f-ceea-4e7a-9b0b-2c1f0e6c9a11"
+                      email: "user@example.com"
+                      createdAt: "2026-12-16T10:00:00.000Z"
+                    accessToken: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.example.signature"
+      '400':
+        $ref: "../schemas/common.yaml#/responses/AuthValidationError"
+      '401':
+        description: Unknown email or wrong password.
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/common.yaml#/InvalidCredentialsErrorResponse"
+            examples:
+              invalidCredentials:
+                summary: Invalid credentials
+                value:
+                  error:
+                    code: INVALID_CREDENTIALS
+                    message: Invalid email or password
+      '500':
+        $ref: "../schemas/common.yaml#/responses/InternalServerError"
+
+refresh:
+  post:
+    operationId: refreshAccessToken
+    tags:
+      - Auth
+    summary: Refresh access token and rotate refresh cookie
+    description: >-
+      Requires the refreshToken cookie. The current session is revoked and a
+      new session and cookie are issued in a transaction. Reuse of a rotated
+      token returns 401. On failure the cookie is cleared. No request body is read.
+    security:
+      - refreshCookie: []
+    responses:
+      '200':
+        description: New access token issued. A rotated refreshToken cookie is set.
+        headers:
+          Set-Cookie:
+            description: >-
+              New refreshToken value with HttpOnly, SameSite=Lax, Path=/auth,
+              Max-Age=604800 and Secure in production.
+            schema:
+              type: string
+            example: "refreshToken=ROTATED_REFRESH_TOKEN; Max-Age=604800; Path=/auth; HttpOnly; SameSite=Lax"
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/auth.yaml#/RefreshResponse"
+            examples:
+              refreshed:
+                summary: Refresh response
+                value:
+                  data:
+                    accessToken: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.new.signature"
+      '401':
+        description: >-
+          Missing, unknown, revoked or expired refreshToken cookie, or rotation
+          conflict. The response clears the refreshToken cookie.
+        headers:
+          Set-Cookie:
+            description: Clears the refreshToken cookie on the /auth path.
+            schema:
+              type: string
+            example: "refreshToken=; Path=/auth; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; SameSite=Lax"
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/common.yaml#/InvalidCredentialsErrorResponse"
+            examples:
+              invalidRefresh:
+                summary: Refresh rejected
+                value:
+                  error:
+                    code: INVALID_CREDENTIALS
+                    message: Invalid email or password
+      '500':
+        $ref: "../schemas/common.yaml#/responses/InternalServerError"
+
+logout:
+  post:
+    operationId: logoutUser
+    tags:
+      - Auth
+    summary: Log out current session
+    description: >-
+      Revokes the session identified by the optional refreshToken cookie and
+      clears the cookie. Returns 204 even when the cookie is absent or invalid.
+      The refreshToken cookie is optional; this endpoint is not protected by a
+      Bearer token.
+    security:
+      - refreshCookie: []
+      - {}
+    responses:
+      '204':
+        description: Logout completed. No response body. The refreshToken cookie is cleared.
+        headers:
+          Set-Cookie:
+            description: Clears the refreshToken cookie on the /auth path.
+            schema:
+              type: string
+            example: "refreshToken=; Path=/auth; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; SameSite=Lax"
+      '500':
+        $ref: "../schemas/common.yaml#/responses/InternalServerError"

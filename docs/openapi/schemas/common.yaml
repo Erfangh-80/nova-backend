@@ -1,0 +1,628 @@
+PaginationMeta:
+  type: object
+  description: Pagination metadata. Only GET /categories and GET /products return this object.
+  required:
+    - page
+    - limit
+    - total
+    - totalPages
+  additionalProperties: false
+  properties:
+    page:
+      type: integer
+      minimum: 1
+    limit:
+      type: integer
+      minimum: 1
+      maximum: 100
+    total:
+      type: integer
+      minimum: 0
+    totalPages:
+      type: integer
+      minimum: 0
+
+ZodFlattenDetails:
+  type: object
+  description: Result of Zod error.flatten().
+  required:
+    - formErrors
+    - fieldErrors
+  additionalProperties: false
+  properties:
+    formErrors:
+      type: array
+      items:
+        type: string
+    fieldErrors:
+      type: object
+      additionalProperties:
+        type: array
+        items:
+          type: string
+
+FieldErrors:
+  type: object
+  description: Field error lists (Zod error.flatten().fieldErrors).
+  additionalProperties:
+    type: array
+    items:
+      type: string
+
+ErrorResponse:
+  type: object
+  description: >-
+    Generic API error envelope. Some endpoints return only code, some include
+    message, and validation errors include details. See each operation example.
+  required:
+    - error
+  properties:
+    error:
+      type: object
+      required:
+        - code
+      properties:
+        code:
+          type: string
+          description: Machine-readable error code.
+        message:
+          type: string
+          description: Optional human-readable error message.
+        details:
+          description: Optional validation details or extra context.
+
+CodeOnlyErrorResponse:
+  type: object
+  description: Error envelope used by domain errors that return only an error code.
+  required:
+    - error
+  additionalProperties: false
+  properties:
+    error:
+      type: object
+      required:
+        - code
+      additionalProperties: false
+      properties:
+        code:
+          type: string
+
+UnauthorizedErrorResponse:
+  type: object
+  description: Bearer token is missing, malformed, invalid, expired, or belongs to an inactive/deleted admin.
+  required:
+    - error
+  additionalProperties: false
+  properties:
+    error:
+      type: object
+      required:
+        - code
+      additionalProperties: false
+      properties:
+        code:
+          type: string
+          const: UNAUTHORIZED
+
+AccountDisabledErrorResponse:
+  type: object
+  description: Returned by activeUserMiddleware when the authenticated account is inactive.
+  required:
+    - error
+  additionalProperties: false
+  properties:
+    error:
+      type: object
+      required:
+        - code
+        - message
+      additionalProperties: false
+      properties:
+        code:
+          type: string
+          const: ACCOUNT_DISABLED
+        message:
+          type: string
+          const: Your account is disabled.
+
+ForbiddenErrorResponse:
+  type: object
+  description: Returned by adminMiddleware when the authenticated user is active but is not an ADMIN.
+  required:
+    - error
+  additionalProperties: false
+  properties:
+    error:
+      type: object
+      required:
+        - code
+        - message
+      additionalProperties: false
+      properties:
+        code:
+          type: string
+          const: FORBIDDEN
+        message:
+          type: string
+          const: Administrator access required.
+
+InvalidCredentialsErrorResponse:
+  type: object
+  description: Login or refresh failed. The same helper and message are used for refresh failures.
+  required:
+    - error
+  additionalProperties: false
+  properties:
+    error:
+      type: object
+      required:
+        - code
+        - message
+      additionalProperties: false
+      properties:
+        code:
+          type: string
+          const: INVALID_CREDENTIALS
+        message:
+          type: string
+          const: Invalid email or password
+
+InternalServerErrorResponse:
+  type: object
+  description: >-
+    Returned by the global Express error handler. The handler always uses HTTP
+    500 and can expose the internal error message.
+  required:
+    - error
+  additionalProperties: false
+  properties:
+    error:
+      type: object
+      required:
+        - code
+        - message
+      additionalProperties: false
+      properties:
+        code:
+          type: string
+          const: INTERNAL_SERVER_ERROR
+        message:
+          type: string
+
+AuthValidationErrorResponse:
+  type: object
+  description: Validation error envelope used by POST /auth/register and POST /auth/login.
+  required:
+    - error
+  additionalProperties: false
+  properties:
+    error:
+      type: object
+      required:
+        - code
+        - message
+        - details
+      additionalProperties: false
+      properties:
+        code:
+          type: string
+          const: VALIDATION_ERROR
+        message:
+          type: string
+          const: Invalid input
+        details:
+          $ref: "#/ZodFlattenDetails"
+
+ValidationErrorResponse:
+  type: object
+  description: Validation error envelope with code and Zod flatten() details, without message.
+  required:
+    - error
+  additionalProperties: false
+  properties:
+    error:
+      type: object
+      required:
+        - code
+        - details
+      additionalProperties: false
+      properties:
+        code:
+          type: string
+          const: VALIDATION_ERROR
+        details:
+          $ref: "#/ZodFlattenDetails"
+
+FieldValidationErrorResponse:
+  type: object
+  description: Validation error envelope used by categories and products (details only contains fieldErrors).
+  required:
+    - error
+  additionalProperties: false
+  properties:
+    error:
+      type: object
+      required:
+        - code
+        - details
+      additionalProperties: false
+      properties:
+        code:
+          type: string
+          const: VALIDATION_ERROR
+        details:
+          $ref: "#/FieldErrors"
+
+ParamsBodyValidationErrorResponse:
+  type: object
+  description: Validation error envelope used when both path params and body are validated.
+  required:
+    - error
+  additionalProperties: false
+  properties:
+    error:
+      type: object
+      required:
+        - code
+        - details
+      additionalProperties: false
+      properties:
+        code:
+          type: string
+          const: VALIDATION_ERROR
+        details:
+          type: object
+          minProperties: 1
+          additionalProperties: false
+          properties:
+            params:
+              $ref: "#/ZodFlattenDetails"
+            body:
+              $ref: "#/ZodFlattenDetails"
+
+ProfileValidationErrorResponse:
+  type: object
+  description: Validation error envelope used only by PATCH /users/me.
+  required:
+    - message
+    - errors
+  additionalProperties: false
+  properties:
+    message:
+      type: string
+      const: Invalid profile data
+    errors:
+      $ref: "#/FieldErrors"
+
+ProfileErrorResponse:
+  type: object
+  description: Top-level error envelope used only by PATCH /users/me for 404 and 409.
+  required:
+    - message
+    - code
+  additionalProperties: false
+  properties:
+    message:
+      type: string
+    code:
+      type: string
+      enum:
+        - USER_NOT_FOUND
+        - EMAIL_ALREADY_EXISTS
+
+parameters:
+  PageParam:
+    name: page
+    in: query
+    required: false
+    description: Page number (1-based). Coerced from the query string.
+    schema:
+      type: integer
+      minimum: 1
+      default: 1
+
+  LimitParam:
+    name: limit
+    in: query
+    required: false
+    description: Items per page (1-100). Coerced from the query string.
+    schema:
+      type: integer
+      minimum: 1
+      maximum: 100
+      default: 20
+
+  SearchParam:
+    name: search
+    in: query
+    required: false
+    description: Case-insensitive contains search. Trimmed; 1-100 characters.
+    schema:
+      type: string
+      minLength: 1
+      maxLength: 100
+
+  CategoryParentIdParam:
+    name: parentId
+    in: query
+    required: false
+    description: >-
+      Filter by parent category UUID, or use the literal string "null" to filter
+      root categories (parentId is null).
+    schema:
+      oneOf:
+        - type: string
+          format: uuid
+        - type: string
+          const: "null"
+
+  CategorySortParam:
+    name: sort
+    in: query
+    required: false
+    description: Sort order. Defaults to newest.
+    schema:
+      type: string
+      enum:
+        - newest
+        - name_asc
+        - name_desc
+      default: newest
+
+  ProductCategoryIdParam:
+    name: categoryId
+    in: query
+    required: false
+    description: Filter products by category UUID.
+    schema:
+      type: string
+      format: uuid
+
+  ProductSortParam:
+    name: sort
+    in: query
+    required: false
+    description: Sort order. Defaults to newest.
+    schema:
+      type: string
+      enum:
+        - newest
+        - price_asc
+        - price_desc
+      default: newest
+
+  CategoryIdPathParam:
+    name: id
+    in: path
+    required: true
+    description: Category identifier. The route does not validate UUID format.
+    schema:
+      type: string
+
+  CategorySlugPathParam:
+    name: slug
+    in: path
+    required: true
+    description: Category slug. Stored slugs are lowercased; lookup uses the exact path value.
+    schema:
+      type: string
+
+  ProductIdPathParam:
+    name: id
+    in: path
+    required: true
+    description: Product identifier. The route does not validate UUID format.
+    schema:
+      type: string
+
+  AddressIdPathParam:
+    name: addressId
+    in: path
+    required: true
+    description: Address identifier. The route does not validate UUID format.
+    schema:
+      type: string
+
+  ImageProductIdPathParam:
+    name: productId
+    in: path
+    required: true
+    description: Product identifier. The controller validates this regex (case-insensitive).
+    schema:
+      type: string
+      pattern: '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$'
+
+  ImageIdPathParam:
+    name: imageId
+    in: path
+    required: true
+    description: Image identifier. The controller validates this regex (case-insensitive).
+    schema:
+      type: string
+      pattern: '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$'
+
+  FavoriteProductIdPathParam:
+    name: productId
+    in: path
+    required: true
+    description: Product identifier. The controller validates this regex (case-insensitive).
+    schema:
+      type: string
+      pattern: '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$'
+
+  CartProductIdPathParam:
+    name: productId
+    in: path
+    required: true
+    description: Product UUID validated by Zod before the handler runs.
+    schema:
+      type: string
+      format: uuid
+
+  OrderIdPathParam:
+    name: orderId
+    in: path
+    required: true
+    description: Order UUID validated by Zod before the handler runs.
+    schema:
+      type: string
+      format: uuid
+
+responses:
+  InternalServerError:
+    description: >-
+      Unexpected server error. The global error handler always returns HTTP 500
+      and may expose the internal error message.
+    content:
+      application/json:
+        schema:
+          $ref: "#/InternalServerErrorResponse"
+        examples:
+          serverError:
+            summary: Unhandled error
+            value:
+              error:
+                code: INTERNAL_SERVER_ERROR
+                message: Something went wrong
+
+  Unauthorized:
+    description: >-
+      Missing, malformed, invalid, or expired Bearer access token. Used by
+      authMiddleware. For admin routes a deleted or inactive account also returns
+      this response.
+    content:
+      application/json:
+        schema:
+          $ref: "#/UnauthorizedErrorResponse"
+        examples:
+          unauthorized:
+            summary: Missing or invalid token
+            value:
+              error:
+                code: UNAUTHORIZED
+
+  UserAccessUnauthorized:
+    description: >-
+      Missing or invalid Bearer token returns UNAUTHORIZED. An inactive account
+      with a valid token returns ACCOUNT_DISABLED.
+    content:
+      application/json:
+        schema:
+          oneOf:
+            - $ref: "#/UnauthorizedErrorResponse"
+            - $ref: "#/AccountDisabledErrorResponse"
+        examples:
+          unauthorized:
+            summary: Missing or invalid token
+            value:
+              error:
+                code: UNAUTHORIZED
+          accountDisabled:
+            summary: Inactive account
+            value:
+              error:
+                code: ACCOUNT_DISABLED
+                message: Your account is disabled.
+
+  Forbidden:
+    description: Authenticated active user is not an administrator.
+    content:
+      application/json:
+        schema:
+          $ref: "#/ForbiddenErrorResponse"
+        examples:
+          forbidden:
+            summary: Administrator access required
+            value:
+              error:
+                code: FORBIDDEN
+                message: Administrator access required.
+
+  AuthValidationError:
+    description: Request body failed Zod validation.
+    content:
+      application/json:
+        schema:
+          $ref: "#/AuthValidationErrorResponse"
+        examples:
+          validationError:
+            summary: Invalid auth input
+            value:
+              error:
+                code: VALIDATION_ERROR
+                message: Invalid input
+                details:
+                  formErrors: []
+                  fieldErrors:
+                    email:
+                      - Invalid email address
+                    password:
+                      - String must contain at least 8 character(s)
+
+  ValidationError:
+    description: Request validation failed. Returns VALIDATION_ERROR with Zod flatten() details and no message.
+    content:
+      application/json:
+        schema:
+          $ref: "#/ValidationErrorResponse"
+        examples:
+          validationError:
+            summary: Invalid input
+            value:
+              error:
+                code: VALIDATION_ERROR
+                details:
+                  formErrors: []
+                  fieldErrors:
+                    quantity:
+                      - Too small: expected number to be >=1
+
+  FieldValidationError:
+    description: Request validation failed. Returns VALIDATION_ERROR with fieldErrors only.
+    content:
+      application/json:
+        schema:
+          $ref: "#/FieldValidationErrorResponse"
+        examples:
+          validationError:
+            summary: Invalid fields
+            value:
+              error:
+                code: VALIDATION_ERROR
+                details:
+                  name:
+                    - Too small: expected string to have >=1 characters
+
+  ParamsBodyValidationError:
+    description: Path parameters and/or body failed Zod validation.
+    content:
+      application/json:
+        schema:
+          $ref: "#/ParamsBodyValidationErrorResponse"
+        examples:
+          validationError:
+            summary: Invalid params or body
+            value:
+              error:
+                code: VALIDATION_ERROR
+                details:
+                  body:
+                    formErrors: []
+                    fieldErrors:
+                      quantity:
+                        - Too small: expected number to be >=1
+
+  ProfileValidationError:
+    description: Profile update body failed validation. Uses the nonstandard PATCH /users/me envelope.
+    content:
+      application/json:
+        schema:
+          $ref: "#/ProfileValidationErrorResponse"
+        examples:
+          validationError:
+            summary: Invalid profile data
+            value:
+              message: Invalid profile data
+              errors:
+                email:
+                  - Invalid email address

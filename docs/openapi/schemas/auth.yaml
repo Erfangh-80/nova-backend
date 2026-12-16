@@ -1,0 +1,105 @@
+PublicUser:
+  type: object
+  description: Public user fields returned by registration, login and GET /users/me. Never includes password, role or isActive.
+  required:
+    - id
+    - email
+    - createdAt
+  additionalProperties: false
+  properties:
+    id:
+      type: string
+      format: uuid
+    email:
+      type: string
+      format: email
+    createdAt:
+      type: string
+      format: date-time
+      description: ISO-8601 UTC timestamp.
+
+PublicUserResponse:
+  type: object
+  description: Success envelope used by POST /auth/register and GET /users/me.
+  required:
+    - data
+  additionalProperties: false
+  properties:
+    data:
+      $ref: "#/PublicUser"
+
+RegisterRequest:
+  type: object
+  description: >-
+    Non-strict body: unknown properties are accepted and stripped. Email is
+    trimmed before validation and converted to lowercase.
+  required:
+    - email
+    - password
+  additionalProperties: true
+  properties:
+    email:
+      type: string
+      format: email
+      maxLength: 254
+      description: Trimmed and converted to lowercase.
+    password:
+      type: string
+      minLength: 8
+      maxLength: 128
+
+LoginRequest:
+  type: object
+  description: >-
+    Non-strict body: unknown properties are accepted and stripped. Email is
+    trimmed before validation and converted to lowercase.
+  required:
+    - email
+    - password
+  additionalProperties: true
+  properties:
+    email:
+      type: string
+      format: email
+      maxLength: 254
+      description: Trimmed and converted to lowercase.
+    password:
+      type: string
+      minLength: 1
+      maxLength: 128
+
+LoginResponse:
+  type: object
+  required:
+    - data
+  additionalProperties: false
+  properties:
+    data:
+      type: object
+      required:
+        - user
+        - accessToken
+      additionalProperties: false
+      properties:
+        user:
+          $ref: "#/PublicUser"
+        accessToken:
+          type: string
+          description: HS256 JWT access token. Lifetime is 15 minutes; claims include sub, email, jti, iss=nova-api, aud=nova-client.
+
+RefreshResponse:
+  type: object
+  description: Successful refresh returns a new access token and sets a rotated refreshToken cookie.
+  required:
+    - data
+  additionalProperties: false
+  properties:
+    data:
+      type: object
+      required:
+        - accessToken
+      additionalProperties: false
+      properties:
+        accessToken:
+          type: string
+          description: New HS256 JWT access token with 15-minute lifetime.

@@ -1,0 +1,141 @@
+Category:
+  type: object
+  description: Category scalar fields. Relations (parent, children, products) are not returned.
+  required:
+    - id
+    - name
+    - slug
+    - description
+    - parentId
+    - createdAt
+    - updatedAt
+  additionalProperties: false
+  properties:
+    id:
+      type: string
+      format: uuid
+    name:
+      type: string
+    slug:
+      type: string
+    description:
+      type:
+        - string
+        - "null"
+    parentId:
+      type:
+        - string
+        - "null"
+      format: uuid
+    createdAt:
+      type: string
+      format: date-time
+    updatedAt:
+      type: string
+      format: date-time
+
+CategorySlug:
+  type: string
+  description: >-
+    Trimmed, lowercased before storage. Allows Unicode letters and numbers
+    separated by single hyphens.
+  minLength: 1
+  maxLength: 180
+  pattern: '^[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*$'
+
+CreateCategoryRequest:
+  type: object
+  description: Strict body. Unknown properties are rejected.
+  required:
+    - name
+    - slug
+  additionalProperties: false
+  properties:
+    name:
+      type: string
+      minLength: 1
+      maxLength: 180
+      description: Trimmed before validation.
+    slug:
+      $ref: "#/CategorySlug"
+    description:
+      type:
+        - string
+        - "null"
+      maxLength: 5000
+      description: Optional and nullable. Trimmed before validation.
+    parentId:
+      type:
+        - string
+        - "null"
+      format: uuid
+      description: Optional and nullable parent category UUID.
+
+UpdateCategoryRequest:
+  type: object
+  description: Strict body. Unknown properties are rejected. At least one property is required.
+  minProperties: 1
+  additionalProperties: false
+  properties:
+    name:
+      type: string
+      minLength: 1
+      maxLength: 180
+      description: Trimmed before validation.
+    slug:
+      $ref: "#/CategorySlug"
+    description:
+      type:
+        - string
+        - "null"
+      maxLength: 5000
+      description: Optional and nullable. Trimmed before validation.
+    parentId:
+      type:
+        - string
+        - "null"
+      format: uuid
+      description: Optional and nullable. Self-parenting and cycles return CIRCULAR_REFERENCE.
+
+CategoryResponse:
+  type: object
+  required:
+    - data
+  additionalProperties: false
+  properties:
+    data:
+      $ref: "#/Category"
+
+CategoryListResponse:
+  type: object
+  required:
+    - data
+    - meta
+  additionalProperties: false
+  properties:
+    data:
+      type: array
+      items:
+        $ref: "#/Category"
+    meta:
+      $ref: "./common.yaml#/PaginationMeta"
+
+CategoryDeletedResponse:
+  type: object
+  required:
+    - data
+  additionalProperties: false
+  properties:
+    data:
+      type: object
+      required:
+        - id
+        - deleted
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        deleted:
+          type: boolean
+          const: true

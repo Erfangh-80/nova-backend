@@ -1,0 +1,179 @@
+favorites:
+  get:
+    operationId: listFavorites
+    tags:
+      - Favorites
+    summary: List current user favorites
+    description: >-
+      Returns favorites for the authenticated user ordered by createdAt desc.
+      Each favorite includes the full public product contract. Uses Bearer auth
+      only (no active-user check).
+    security:
+      - bearerAuth: []
+    responses:
+      '200':
+        description: Favorite list.
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/favorite.yaml#/FavoriteListResponse"
+            examples:
+              list:
+                summary: User favorites
+                value:
+                  data:
+                    - id: "e1f2a3b4-c5d6-4e7f-8a9b-0c1d2e3f4a5b"
+                      userId: "8f14e45f-ceea-4e7a-9b0b-2c1f0e6c9a11"
+                      productId: "c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f"
+                      createdAt: "2026-12-16T10:30:00.000Z"
+                      product:
+                        id: "c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f"
+                        name: Mechanical Keyboard
+                        slug: mechanical-keyboard
+                        description: A mechanical keyboard
+                        price: "1250000"
+                        stock: 10
+                        status: PUBLISHED
+                        isActive: true
+                        categoryId: "b1c2d3e4-f5a6-4b7c-8d9e-0f1a2b3c4d5e"
+                        createdAt: "2026-12-16T09:10:00.000Z"
+                        updatedAt: "2026-12-16T09:10:00.000Z"
+      '401':
+        $ref: "../schemas/common.yaml#/responses/Unauthorized"
+      '500':
+        $ref: "../schemas/common.yaml#/responses/InternalServerError"
+  post:
+    operationId: addFavorite
+    tags:
+      - Favorites
+    summary: Add a product to favorites
+    description: >-
+      Strict body. Checks product existence only; draft or inactive products
+      can be favorited. Duplicate favorites return FAVORITE_ALREADY_EXISTS.
+    security:
+      - bearerAuth: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/favorite.yaml#/AddFavoriteRequest"
+          examples:
+            add:
+              summary: Add favorite
+              value:
+                productId: "c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f"
+    responses:
+      '201':
+        description: Favorite created.
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/favorite.yaml#/FavoriteResponse"
+            examples:
+              created:
+                summary: Created favorite
+                value:
+                  data:
+                    id: "e1f2a3b4-c5d6-4e7f-8a9b-0c1d2e3f4a5b"
+                    userId: "8f14e45f-ceea-4e7a-9b0b-2c1f0e6c9a11"
+                    productId: "c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f"
+                    createdAt: "2026-12-16T10:30:00.000Z"
+                    product:
+                      id: "c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f"
+                      name: Mechanical Keyboard
+                      slug: mechanical-keyboard
+                      description: A mechanical keyboard
+                      price: "1250000"
+                      stock: 10
+                      status: PUBLISHED
+                      isActive: true
+                      categoryId: "b1c2d3e4-f5a6-4b7c-8d9e-0f1a2b3c4d5e"
+                      createdAt: "2026-12-16T09:10:00.000Z"
+                      updatedAt: "2026-12-16T09:10:00.000Z"
+      '400':
+        $ref: "../schemas/common.yaml#/responses/ValidationError"
+      '401':
+        $ref: "../schemas/common.yaml#/responses/Unauthorized"
+      '404':
+        description: Product not found (PRODUCT_NOT_FOUND).
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/common.yaml#/CodeOnlyErrorResponse"
+            examples:
+              productNotFound:
+                summary: Product not found
+                value:
+                  error:
+                    code: PRODUCT_NOT_FOUND
+      '409':
+        description: Product is already in favorites (FAVORITE_ALREADY_EXISTS).
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/common.yaml#/CodeOnlyErrorResponse"
+            examples:
+              duplicate:
+                summary: Favorite already exists
+                value:
+                  error:
+                    code: FAVORITE_ALREADY_EXISTS
+      '500':
+        $ref: "../schemas/common.yaml#/responses/InternalServerError"
+
+favoriteByProduct:
+  parameters:
+    - $ref: "../schemas/common.yaml#/parameters/FavoriteProductIdPathParam"
+  delete:
+    operationId: removeFavorite
+    tags:
+      - Favorites
+    summary: Remove a product from favorites
+    description: >-
+      Removes the authenticated user's favorite by productId. The path param
+      must pass the controller UUID regex. Returns 200 with a deletion marker.
+    security:
+      - bearerAuth: []
+    responses:
+      '200':
+        description: Favorite removed.
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/favorite.yaml#/FavoriteDeletedResponse"
+            examples:
+              deleted:
+                summary: Deleted favorite
+                value:
+                  data:
+                    productId: "c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f"
+                    deleted: true
+      '400':
+        description: Invalid productId format (INVALID_PARAMETER).
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/common.yaml#/CodeOnlyErrorResponse"
+            examples:
+              invalidParameter:
+                summary: Invalid parameter
+                value:
+                  error:
+                    code: INVALID_PARAMETER
+      '401':
+        $ref: "../schemas/common.yaml#/responses/Unauthorized"
+      '404':
+        description: Favorite not found for this user (FAVORITE_NOT_FOUND).
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/common.yaml#/CodeOnlyErrorResponse"
+            examples:
+              notFound:
+                summary: Favorite not found
+                value:
+                  error:
+                    code: FAVORITE_NOT_FOUND
+      '500':
+        $ref: "../schemas/common.yaml#/responses/InternalServerError"

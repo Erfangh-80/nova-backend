@@ -1,0 +1,120 @@
+CartProduct:
+  type: object
+  required:
+    - id
+    - name
+    - slug
+    - price
+    - stock
+  additionalProperties: false
+  properties:
+    id:
+      type: string
+      format: uuid
+    name:
+      type: string
+    slug:
+      type: string
+    price:
+      type: string
+      pattern: '^\d+(?:\.\d{1,2})?$'
+      description: Raw product price string with trailing zeros trimmed (variable decimal representation).
+    stock:
+      type: integer
+      minimum: 0
+
+CartItem:
+  type: object
+  required:
+    - id
+    - productId
+    - quantity
+    - unitPrice
+    - lineTotal
+    - product
+  additionalProperties: false
+  properties:
+    id:
+      type: string
+      format: uuid
+    productId:
+      type: string
+      format: uuid
+    quantity:
+      type: integer
+      minimum: 1
+      maximum: 999
+    unitPrice:
+      type: string
+      pattern: '^\d+(?:\.\d{1,2})?$'
+      description: Variable decimal representation copied from the product price.
+    lineTotal:
+      type: string
+      pattern: '^\d+\.\d{2}$'
+      description: Fixed two-decimal string.
+    product:
+      $ref: "#/CartProduct"
+
+Cart:
+  type: object
+  required:
+    - id
+    - items
+    - totalQuantity
+    - totalPrice
+  additionalProperties: false
+  properties:
+    id:
+      type:
+        - string
+        - "null"
+      format: uuid
+      description: Cart UUID, or null when the user has no cart record.
+    items:
+      type: array
+      items:
+        $ref: "#/CartItem"
+    totalQuantity:
+      type: integer
+      minimum: 0
+    totalPrice:
+      type: string
+      pattern: '^\d+\.\d{2}$'
+      description: Fixed two-decimal string. Empty cart returns "0.00".
+
+AddCartItemRequest:
+  type: object
+  description: Non-strict body. Unknown properties are accepted and stripped.
+  required:
+    - productId
+    - quantity
+  additionalProperties: true
+  properties:
+    productId:
+      type: string
+      format: uuid
+    quantity:
+      type: integer
+      minimum: 1
+      maximum: 999
+
+UpdateCartItemRequest:
+  type: object
+  description: Non-strict body. Unknown properties are accepted and stripped.
+  required:
+    - quantity
+  additionalProperties: true
+  properties:
+    quantity:
+      type: integer
+      minimum: 1
+      maximum: 999
+
+CartResponse:
+  type: object
+  required:
+    - data
+  additionalProperties: false
+  properties:
+    data:
+      $ref: "#/Cart"

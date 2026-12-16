@@ -1,0 +1,140 @@
+adminDashboard:
+  get:
+    operationId: getAdminDashboard
+    tags:
+      - Admin
+    summary: Get admin dashboard statistics
+    description: >-
+      Admin-only. Requires a valid Bearer token. The middleware loads the user
+      from the database and checks isActive and role; inactive or deleted users
+      return 401 UNAUTHORIZED and active non-admin users return 403 FORBIDDEN.
+      Role is not read from the JWT.
+    security:
+      - bearerAuth: []
+    responses:
+      '200':
+        description: Aggregate statistics.
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/admin.yaml#/DashboardResponse"
+            examples:
+              stats:
+                summary: Dashboard statistics
+                value:
+                  data:
+                    users:
+                      total: 12
+                      active: 10
+                      inactive: 2
+                    products:
+                      total: 8
+                      active: 6
+                      inactive: 2
+                      draft: 3
+                      published: 5
+                    categories:
+                      total: 4
+      '401':
+        $ref: "../schemas/common.yaml#/responses/Unauthorized"
+      '403':
+        $ref: "../schemas/common.yaml#/responses/Forbidden"
+      '500':
+        $ref: "../schemas/common.yaml#/responses/InternalServerError"
+
+adminOrderStatus:
+  parameters:
+    - $ref: "../schemas/common.yaml#/parameters/OrderIdPathParam"
+  patch:
+    operationId: updateOrderStatus
+    tags:
+      - Admin
+    summary: Update order status
+    description: >-
+      Admin-only. Strict body. Allows only forward transitions:
+      PENDING -> CONFIRMED -> PROCESSING -> SHIPPED -> DELIVERED. Any other
+      transition returns INVALID_STATUS_TRANSITION.
+    security:
+      - bearerAuth: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/order.yaml#/UpdateOrderStatusRequest"
+          examples:
+            confirm:
+              summary: Confirm order
+              value:
+                status: CONFIRMED
+    responses:
+      '200':
+        description: Order status updated.
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/order.yaml#/OrderResponse"
+            examples:
+              updated:
+                summary: Confirmed order
+                value:
+                  data:
+                    id: "0a1b2c3d-e4f5-4a6b-8c7d-9e0f1a2b3c4d"
+                    orderNumber: "NOVA-1734300000000-1A2B3C4D"
+                    userId: "8f14e45f-ceea-4e7a-9b0b-2c1f0e6c9a11"
+                    status: CONFIRMED
+                    subtotal: "2000.00"
+                    shippingCost: "0.00"
+                    total: "2000.00"
+                    address:
+                      receiverName: Test Receiver
+                      receiverPhone: "09120000000"
+                      province: Tehran
+                      city: Tehran
+                      address: Test Street
+                      postalCode: "1234567890"
+                      unit: "2"
+                      plaque: "10"
+                    items:
+                      - id: "1b2c3d4e-f5a6-4b7c-8d9e-0f1a2b3c4d5e"
+                        productId: "c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f"
+                        productName: Mechanical Keyboard
+                        productSlug: mechanical-keyboard
+                        unitPrice: "1000.00"
+                        quantity: 2
+                        lineTotal: "2000.00"
+                    createdAt: "2026-12-16T11:00:00.000Z"
+                    updatedAt: "2026-12-16T11:10:00.000Z"
+                    cancelledAt: null
+      '400':
+        $ref: "../schemas/common.yaml#/responses/ParamsBodyValidationError"
+      '401':
+        $ref: "../schemas/common.yaml#/responses/Unauthorized"
+      '403':
+        $ref: "../schemas/common.yaml#/responses/Forbidden"
+      '404':
+        description: Order not found (ORDER_NOT_FOUND).
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/common.yaml#/CodeOnlyErrorResponse"
+            examples:
+              notFound:
+                summary: Order not found
+                value:
+                  error:
+                    code: ORDER_NOT_FOUND
+      '409':
+        description: Invalid status transition (INVALID_STATUS_TRANSITION).
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/common.yaml#/CodeOnlyErrorResponse"
+            examples:
+              invalidTransition:
+                summary: Invalid transition
+                value:
+                  error:
+                    code: INVALID_STATUS_TRANSITION
+      '500':
+        $ref: "../schemas/common.yaml#/responses/InternalServerError"

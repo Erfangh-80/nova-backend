@@ -1,0 +1,77 @@
+DashboardUserStats:
+  type: object
+  required:
+    - total
+    - active
+    - inactive
+  additionalProperties: false
+  properties:
+    total:
+      type: integer
+      minimum: 0
+    active:
+      type: integer
+      minimum: 0
+    inactive:
+      type: integer
+      minimum: 0
+
+DashboardProductStats:
+  type: object
+  required:
+    - total
+    - active
+    - inactive
+    - draft
+    - published
+  additionalProperties: false
+  properties:
+    total:
+      type: integer
+      minimum: 0
+    active:
+      type: integer
+      minimum: 0
+    inactive:
+      type: integer
+      minimum: 0
+    draft:
+      type: integer
+      minimum: 0
+    published:
+      type: integer
+      minimum: 0
+
+DashboardCategoryStats:
+  type: object
+  required:
+    - total
+  additionalProperties: false
+  properties:
+    total:
+      type: integer
+      minimum: 0
+
+DashboardStats:
+  type: object
+  required:
+    - users
+    - products
+    - categories
+  additionalProperties: false
+  properties:
+    users:
+      $ref: "#/DashboardUserStats"
+    products:
+      $ref: "#/DashboardProductStats"
+    categories:
+      $ref: "#/DashboardCategoryStats"
+
+DashboardResponse:
+  type: object
+  required:
+    - data
+  additionalProperties: false
+  properties:
+    data:
+      $ref: "#/DashboardStats"

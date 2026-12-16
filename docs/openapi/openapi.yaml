@@ -1,0 +1,326 @@
+openapi: 3.1.0
+info:
+  title: Nova API
+  version: 1.0.0
+  description: >-
+    OpenAPI documentation for Nova API, a modular monolith built with Express 5,
+    TypeScript, Prisma and PostgreSQL. The document describes the current API
+    behavior exactly, including its response envelope and error-format
+    differences. Access tokens are HS256 JWTs sent as
+    `Authorization: Bearer <token>`. Refresh tokens use the `refreshToken`
+    HttpOnly cookie scoped to `/auth`. Dates are ISO-8601 date-time strings.
+    Monetary values are strings: product prices and cart unit prices use a
+    variable decimal representation, while cart totals/line totals and order
+    monetary fields use fixed two decimal places.
+servers:
+  - url: http://localhost:3001
+    description: Local development server
+tags:
+  - name: General
+    description: Root endpoint.
+  - name: Health
+    description: Process and database health checks.
+  - name: Auth
+    description: Registration, login, token refresh and logout.
+  - name: Users
+    description: Current user profile summary and profile updates.
+  - name: User Security
+    description: Password changes and email verification.
+  - name: Addresses
+    description: Current user address management.
+  - name: Categories
+    description: Public category reads and admin mutations.
+  - name: Products
+    description: Public product reads and admin mutations.
+  - name: Product Images
+    description: Public product image reads and admin metadata mutations.
+  - name: Favorites
+    description: Current user product favorites.
+  - name: Cart
+    description: Current user shopping cart.
+  - name: Orders
+    description: Current user order creation, listing, lookup and cancellation.
+  - name: Admin
+    description: Admin dashboard statistics and order status management.
+
+paths:
+  /:
+    $ref: "./paths/general.yaml#/root"
+  /health:
+    $ref: "./paths/general.yaml#/health"
+  /health/db:
+    $ref: "./paths/general.yaml#/healthDb"
+  /auth/register:
+    $ref: "./paths/auth.yaml#/register"
+  /auth/login:
+    $ref: "./paths/auth.yaml#/login"
+  /auth/refresh:
+    $ref: "./paths/auth.yaml#/refresh"
+  /auth/logout:
+    $ref: "./paths/auth.yaml#/logout"
+  /users/me:
+    $ref: "./paths/users.yaml#/me"
+  /users/me/password:
+    $ref: "./paths/user-security.yaml#/password"
+  /users/me/email-verification:
+    $ref: "./paths/user-security.yaml#/requestEmailVerification"
+  /users/email-verification/verify:
+    $ref: "./paths/user-security.yaml#/verifyEmail"
+  /users/me/addresses:
+    $ref: "./paths/addresses.yaml#/addresses"
+  /users/me/addresses/{addressId}:
+    $ref: "./paths/addresses.yaml#/addressById"
+  /users/me/addresses/{addressId}/default:
+    $ref: "./paths/addresses.yaml#/addressDefault"
+  /categories:
+    $ref: "./paths/categories.yaml#/categories"
+  /categories/slug/{slug}:
+    $ref: "./paths/categories.yaml#/categoryBySlug"
+  /categories/{id}:
+    $ref: "./paths/categories.yaml#/categoryById"
+  /products:
+    $ref: "./paths/products.yaml#/products"
+  /products/{id}:
+    $ref: "./paths/products.yaml#/productById"
+  /products/{productId}/images:
+    $ref: "./paths/product-images.yaml#/productImages"
+  /products/{productId}/images/{imageId}:
+    $ref: "./paths/product-images.yaml#/productImageById"
+  /products/{productId}/images/{imageId}/primary:
+    $ref: "./paths/product-images.yaml#/productImagePrimary"
+  /favorites:
+    $ref: "./paths/favorites.yaml#/favorites"
+  /favorites/{productId}:
+    $ref: "./paths/favorites.yaml#/favoriteByProduct"
+  /cart:
+    $ref: "./paths/cart.yaml#/cart"
+  /cart/items:
+    $ref: "./paths/cart.yaml#/cartItems"
+  /cart/items/{productId}:
+    $ref: "./paths/cart.yaml#/cartItem"
+  /orders:
+    $ref: "./paths/orders.yaml#/orders"
+  /orders/{orderId}:
+    $ref: "./paths/orders.yaml#/orderById"
+  /orders/{orderId}/cancel:
+    $ref: "./paths/orders.yaml#/orderCancel"
+  /admin/dashboard:
+    $ref: "./paths/admin.yaml#/adminDashboard"
+  /admin/orders/{orderId}/status:
+    $ref: "./paths/admin.yaml#/adminOrderStatus"
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: >-
+        Access token from POST /auth/login or POST /auth/refresh. Send exactly
+        `Authorization: Bearer <accessToken>`. Tokens are HS256 JWTs issued by
+        nova-api for audience nova-client with a 15-minute lifetime. Admin
+        endpoints also check the user's current database role and isActive flag.
+    refreshCookie:
+      type: apiKey
+      in: cookie
+      name: refreshToken
+      description: >-
+        Opaque refresh token set by POST /auth/login and rotated by
+        POST /auth/refresh. Cookie attributes: HttpOnly, SameSite=Lax,
+        Path=/auth, Max-Age 604800, Secure in production. Required by
+        POST /auth/refresh; optional for POST /auth/logout.
+  schemas:
+    PaginationMeta:
+      $ref: "./schemas/common.yaml#/PaginationMeta"
+    ZodFlattenDetails:
+      $ref: "./schemas/common.yaml#/ZodFlattenDetails"
+    FieldErrors:
+      $ref: "./schemas/common.yaml#/FieldErrors"
+    ErrorResponse:
+      $ref: "./schemas/common.yaml#/ErrorResponse"
+    CodeOnlyErrorResponse:
+      $ref: "./schemas/common.yaml#/CodeOnlyErrorResponse"
+    UnauthorizedErrorResponse:
+      $ref: "./schemas/common.yaml#/UnauthorizedErrorResponse"
+    AccountDisabledErrorResponse:
+      $ref: "./schemas/common.yaml#/AccountDisabledErrorResponse"
+    ForbiddenErrorResponse:
+      $ref: "./schemas/common.yaml#/ForbiddenErrorResponse"
+    InvalidCredentialsErrorResponse:
+      $ref: "./schemas/common.yaml#/InvalidCredentialsErrorResponse"
+    InternalServerErrorResponse:
+      $ref: "./schemas/common.yaml#/InternalServerErrorResponse"
+    AuthValidationErrorResponse:
+      $ref: "./schemas/common.yaml#/AuthValidationErrorResponse"
+    ValidationErrorResponse:
+      $ref: "./schemas/common.yaml#/ValidationErrorResponse"
+    FieldValidationErrorResponse:
+      $ref: "./schemas/common.yaml#/FieldValidationErrorResponse"
+    ParamsBodyValidationErrorResponse:
+      $ref: "./schemas/common.yaml#/ParamsBodyValidationErrorResponse"
+    ProfileValidationErrorResponse:
+      $ref: "./schemas/common.yaml#/ProfileValidationErrorResponse"
+    ProfileErrorResponse:
+      $ref: "./schemas/common.yaml#/ProfileErrorResponse"
+    PublicUser:
+      $ref: "./schemas/auth.yaml#/PublicUser"
+    PublicUserResponse:
+      $ref: "./schemas/auth.yaml#/PublicUserResponse"
+    RegisterRequest:
+      $ref: "./schemas/auth.yaml#/RegisterRequest"
+    LoginRequest:
+      $ref: "./schemas/auth.yaml#/LoginRequest"
+    LoginResponse:
+      $ref: "./schemas/auth.yaml#/LoginResponse"
+    RefreshResponse:
+      $ref: "./schemas/auth.yaml#/RefreshResponse"
+    ProfileUser:
+      $ref: "./schemas/user.yaml#/ProfileUser"
+    UpdateProfileRequest:
+      $ref: "./schemas/user.yaml#/UpdateProfileRequest"
+    UpdateProfileResponse:
+      $ref: "./schemas/user.yaml#/UpdateProfileResponse"
+    ChangePasswordRequest:
+      $ref: "./schemas/user.yaml#/ChangePasswordRequest"
+    VerifyEmailRequest:
+      $ref: "./schemas/user.yaml#/VerifyEmailRequest"
+    EmailVerificationRequestResponse:
+      $ref: "./schemas/user.yaml#/EmailVerificationRequestResponse"
+    EmailVerifiedResponse:
+      $ref: "./schemas/user.yaml#/EmailVerifiedResponse"
+    Address:
+      $ref: "./schemas/address.yaml#/Address"
+    CreateAddressRequest:
+      $ref: "./schemas/address.yaml#/CreateAddressRequest"
+    UpdateAddressRequest:
+      $ref: "./schemas/address.yaml#/UpdateAddressRequest"
+    AddressResponse:
+      $ref: "./schemas/address.yaml#/AddressResponse"
+    AddressListResponse:
+      $ref: "./schemas/address.yaml#/AddressListResponse"
+    AddressDeletedResponse:
+      $ref: "./schemas/address.yaml#/AddressDeletedResponse"
+    Category:
+      $ref: "./schemas/category.yaml#/Category"
+    CreateCategoryRequest:
+      $ref: "./schemas/category.yaml#/CreateCategoryRequest"
+    UpdateCategoryRequest:
+      $ref: "./schemas/category.yaml#/UpdateCategoryRequest"
+    CategoryResponse:
+      $ref: "./schemas/category.yaml#/CategoryResponse"
+    CategoryListResponse:
+      $ref: "./schemas/category.yaml#/CategoryListResponse"
+    CategoryDeletedResponse:
+      $ref: "./schemas/category.yaml#/CategoryDeletedResponse"
+    ProductStatus:
+      $ref: "./schemas/product.yaml#/ProductStatus"
+    Product:
+      $ref: "./schemas/product.yaml#/Product"
+    CreateProductRequest:
+      $ref: "./schemas/product.yaml#/CreateProductRequest"
+    UpdateProductRequest:
+      $ref: "./schemas/product.yaml#/UpdateProductRequest"
+    ProductResponse:
+      $ref: "./schemas/product.yaml#/ProductResponse"
+    ProductListResponse:
+      $ref: "./schemas/product.yaml#/ProductListResponse"
+    ProductDeletedResponse:
+      $ref: "./schemas/product.yaml#/ProductDeletedResponse"
+    ProductImage:
+      $ref: "./schemas/product-image.yaml#/ProductImage"
+    AddProductImageRequest:
+      $ref: "./schemas/product-image.yaml#/AddProductImageRequest"
+    UpdateProductImageRequest:
+      $ref: "./schemas/product-image.yaml#/UpdateProductImageRequest"
+    ProductImageResponse:
+      $ref: "./schemas/product-image.yaml#/ProductImageResponse"
+    ProductImageListResponse:
+      $ref: "./schemas/product-image.yaml#/ProductImageListResponse"
+    ProductImageDeletedResponse:
+      $ref: "./schemas/product-image.yaml#/ProductImageDeletedResponse"
+    Favorite:
+      $ref: "./schemas/favorite.yaml#/Favorite"
+    AddFavoriteRequest:
+      $ref: "./schemas/favorite.yaml#/AddFavoriteRequest"
+    FavoriteResponse:
+      $ref: "./schemas/favorite.yaml#/FavoriteResponse"
+    FavoriteListResponse:
+      $ref: "./schemas/favorite.yaml#/FavoriteListResponse"
+    FavoriteDeletedResponse:
+      $ref: "./schemas/favorite.yaml#/FavoriteDeletedResponse"
+    Cart:
+      $ref: "./schemas/cart.yaml#/Cart"
+    AddCartItemRequest:
+      $ref: "./schemas/cart.yaml#/AddCartItemRequest"
+    UpdateCartItemRequest:
+      $ref: "./schemas/cart.yaml#/UpdateCartItemRequest"
+    CartResponse:
+      $ref: "./schemas/cart.yaml#/CartResponse"
+    OrderStatus:
+      $ref: "./schemas/order.yaml#/OrderStatus"
+    Order:
+      $ref: "./schemas/order.yaml#/Order"
+    CreateOrderRequest:
+      $ref: "./schemas/order.yaml#/CreateOrderRequest"
+    UpdateOrderStatusRequest:
+      $ref: "./schemas/order.yaml#/UpdateOrderStatusRequest"
+    OrderResponse:
+      $ref: "./schemas/order.yaml#/OrderResponse"
+    OrderListResponse:
+      $ref: "./schemas/order.yaml#/OrderListResponse"
+    DashboardStats:
+      $ref: "./schemas/admin.yaml#/DashboardStats"
+    DashboardResponse:
+      $ref: "./schemas/admin.yaml#/DashboardResponse"
+  parameters:
+    PageParam:
+      $ref: "./schemas/common.yaml#/parameters/PageParam"
+    LimitParam:
+      $ref: "./schemas/common.yaml#/parameters/LimitParam"
+    SearchParam:
+      $ref: "./schemas/common.yaml#/parameters/SearchParam"
+    CategoryParentIdParam:
+      $ref: "./schemas/common.yaml#/parameters/CategoryParentIdParam"
+    CategorySortParam:
+      $ref: "./schemas/common.yaml#/parameters/CategorySortParam"
+    ProductCategoryIdParam:
+      $ref: "./schemas/common.yaml#/parameters/ProductCategoryIdParam"
+    ProductSortParam:
+      $ref: "./schemas/common.yaml#/parameters/ProductSortParam"
+    CategoryIdPathParam:
+      $ref: "./schemas/common.yaml#/parameters/CategoryIdPathParam"
+    CategorySlugPathParam:
+      $ref: "./schemas/common.yaml#/parameters/CategorySlugPathParam"
+    ProductIdPathParam:
+      $ref: "./schemas/common.yaml#/parameters/ProductIdPathParam"
+    AddressIdPathParam:
+      $ref: "./schemas/common.yaml#/parameters/AddressIdPathParam"
+    ImageProductIdPathParam:
+      $ref: "./schemas/common.yaml#/parameters/ImageProductIdPathParam"
+    ImageIdPathParam:
+      $ref: "./schemas/common.yaml#/parameters/ImageIdPathParam"
+    FavoriteProductIdPathParam:
+      $ref: "./schemas/common.yaml#/parameters/FavoriteProductIdPathParam"
+    CartProductIdPathParam:
+      $ref: "./schemas/common.yaml#/parameters/CartProductIdPathParam"
+    OrderIdPathParam:
+      $ref: "./schemas/common.yaml#/parameters/OrderIdPathParam"
+  responses:
+    InternalServerError:
+      $ref: "./schemas/common.yaml#/responses/InternalServerError"
+    Unauthorized:
+      $ref: "./schemas/common.yaml#/responses/Unauthorized"
+    UserAccessUnauthorized:
+      $ref: "./schemas/common.yaml#/responses/UserAccessUnauthorized"
+    Forbidden:
+      $ref: "./schemas/common.yaml#/responses/Forbidden"
+    AuthValidationError:
+      $ref: "./schemas/common.yaml#/responses/AuthValidationError"
+    ValidationError:
+      $ref: "./schemas/common.yaml#/responses/ValidationError"
+    FieldValidationError:
+      $ref: "./schemas/common.yaml#/responses/FieldValidationError"
+    ParamsBodyValidationError:
+      $ref: "./schemas/common.yaml#/responses/ParamsBodyValidationError"
+    ProfileValidationError:
+      $ref: "./schemas/common.yaml#/responses/ProfileValidationError"

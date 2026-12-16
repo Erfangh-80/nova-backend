@@ -1,0 +1,196 @@
+ProductStatus:
+  type: string
+  enum:
+    - DRAFT
+    - PUBLISHED
+
+ProductPriceInput:
+  description: >-
+    Accepts a string or number. The value is converted with String(value).trim()
+    and must match ^\d{1,12}(?:\.\d{1,2})?$ with a numeric value greater than 0.
+    String values are shown with the exact pattern; number values are converted
+    to strings before the same check.
+  oneOf:
+    - type: string
+      pattern: '^(?!0+(?:\.0{1,2})?$)\d{1,12}(?:\.\d{1,2})?$'
+    - type: number
+      exclusiveMinimum: 0
+      maximum: 999999999999.99
+      description: Converted to a trimmed string and validated against the same 12-integer-digit, 2-decimal-place rule.
+
+Product:
+  type: object
+  description: >-
+    Public product contract. Relations (category, images, favorites, cartItems,
+    orderItems) are not returned.
+  required:
+    - id
+    - name
+    - slug
+    - description
+    - price
+    - stock
+    - status
+    - isActive
+    - categoryId
+    - createdAt
+    - updatedAt
+  additionalProperties: false
+  properties:
+    id:
+      type: string
+      format: uuid
+    name:
+      type: string
+    slug:
+      type: string
+    description:
+      type:
+        - string
+        - "null"
+    price:
+      type: string
+      pattern: '^\d+(?:\.\d{1,2})?$'
+      description: >-
+        Variable decimal string from Prisma Decimal.toString(). Trailing zeros
+        are removed (for example, "1250000.00" becomes "1250000").
+      examples:
+        - "1250000"
+        - "1250000.5"
+    stock:
+      type: integer
+      minimum: 0
+      maximum: 2147483647
+    status:
+      $ref: "#/ProductStatus"
+    isActive:
+      type: boolean
+    categoryId:
+      type: string
+      format: uuid
+    createdAt:
+      type: string
+      format: date-time
+    updatedAt:
+      type: string
+      format: date-time
+
+CreateProductRequest:
+  type: object
+  description: Strict body. Unknown properties are rejected.
+  required:
+    - name
+    - slug
+    - price
+    - categoryId
+  additionalProperties: false
+  properties:
+    name:
+      type: string
+      minLength: 1
+      maxLength: 180
+      description: Trimmed before validation.
+    slug:
+      type: string
+      minLength: 1
+      maxLength: 180
+      pattern: '^[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*$'
+      description: Trimmed and lowercased before storage. Unicode letters and numbers separated by single hyphens.
+    description:
+      type: string
+      maxLength: 5000
+      description: Optional. Trimmed before validation. Not nullable in requests.
+    price:
+      $ref: "#/ProductPriceInput"
+    stock:
+      type: integer
+      minimum: 0
+      maximum: 2147483647
+      default: 0
+    status:
+      $ref: "#/ProductStatus"
+      default: DRAFT
+    isActive:
+      type: boolean
+      default: true
+    categoryId:
+      type: string
+      format: uuid
+
+UpdateProductRequest:
+  type: object
+  description: Strict body. Unknown properties are rejected. At least one property is required.
+  minProperties: 1
+  additionalProperties: false
+  properties:
+    name:
+      type: string
+      minLength: 1
+      maxLength: 180
+      description: Trimmed before validation.
+    slug:
+      type: string
+      minLength: 1
+      maxLength: 180
+      pattern: '^[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*$'
+      description: Trimmed and lowercased before storage. Unicode letters and numbers separated by single hyphens.
+    description:
+      type: string
+      maxLength: 5000
+      description: Optional. Trimmed before validation. Not nullable in requests.
+    price:
+      $ref: "#/ProductPriceInput"
+    stock:
+      type: integer
+      minimum: 0
+      maximum: 2147483647
+    status:
+      $ref: "#/ProductStatus"
+    isActive:
+      type: boolean
+    categoryId:
+      type: string
+      format: uuid
+
+ProductResponse:
+  type: object
+  required:
+    - data
+  additionalProperties: false
+  properties:
+    data:
+      $ref: "#/Product"
+
+ProductListResponse:
+  type: object
+  required:
+    - data
+    - meta
+  additionalProperties: false
+  properties:
+    data:
+      type: array
+      items:
+        $ref: "#/Product"
+    meta:
+      $ref: "./common.yaml#/PaginationMeta"
+
+ProductDeletedResponse:
+  type: object
+  required:
+    - data
+  additionalProperties: false
+  properties:
+    data:
+      type: object
+      required:
+        - id
+        - deleted
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        deleted:
+          type: boolean
+          const: true

@@ -1,0 +1,76 @@
+Favorite:
+  type: object
+  required:
+    - id
+    - userId
+    - productId
+    - createdAt
+    - product
+  additionalProperties: false
+  properties:
+    id:
+      type: string
+      format: uuid
+    userId:
+      type: string
+      format: uuid
+    productId:
+      type: string
+      format: uuid
+    createdAt:
+      type: string
+      format: date-time
+    product:
+      $ref: "./product.yaml#/Product"
+
+AddFavoriteRequest:
+  type: object
+  description: Strict body. Unknown properties are rejected.
+  required:
+    - productId
+  additionalProperties: false
+  properties:
+    productId:
+      type: string
+      format: uuid
+      description: Product must exist. The route checks existence only, not published status or isActive.
+
+FavoriteResponse:
+  type: object
+  required:
+    - data
+  additionalProperties: false
+  properties:
+    data:
+      $ref: "#/Favorite"
+
+FavoriteListResponse:
+  type: object
+  required:
+    - data
+  additionalProperties: false
+  properties:
+    data:
+      type: array
+      items:
+        $ref: "#/Favorite"
+
+FavoriteDeletedResponse:
+  type: object
+  required:
+    - data
+  additionalProperties: false
+  properties:
+    data:
+      type: object
+      required:
+        - productId
+        - deleted
+      additionalProperties: false
+      properties:
+        productId:
+          type: string
+          format: uuid
+        deleted:
+          type: boolean
+          const: true

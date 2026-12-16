@@ -1,0 +1,216 @@
+password:
+  patch:
+    operationId: changePassword
+    tags:
+      - User Security
+    summary: Change current user password
+    description: >-
+      Verifies the current password, rejects using the same password, updates
+      the argon2 hash, revokes every refresh session for the user, and clears the
+      refreshToken cookie. Uses Bearer auth only (no active-user check).
+    security:
+      - bearerAuth: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/user.yaml#/ChangePasswordRequest"
+          examples:
+            changePassword:
+              summary: Password change payload
+              value:
+                currentPassword: "InitialPassword123"
+                newPassword: "NewPassword456"
+                confirmNewPassword: "NewPassword456"
+    responses:
+      '204':
+        description: Password changed. No response body. The refreshToken cookie is cleared.
+        headers:
+          Set-Cookie:
+            description: Clears the refreshToken cookie on the /auth path.
+            schema:
+              type: string
+            example: "refreshToken=; Path=/auth; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; SameSite=Lax"
+      '400':
+        description: >-
+          VALIDATION_ERROR (strict body validation or password mismatch),
+          INVALID_CURRENT_PASSWORD, or SAME_PASSWORD.
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - $ref: "../schemas/common.yaml#/ValidationErrorResponse"
+                - $ref: "../schemas/common.yaml#/CodeOnlyErrorResponse"
+            examples:
+              validationError:
+                summary: Validation error
+                value:
+                  error:
+                    code: VALIDATION_ERROR
+                    details:
+                      formErrors: []
+                      fieldErrors:
+                        confirmNewPassword:
+                          - Passwords do not match
+              invalidCurrentPassword:
+                summary: Wrong current password
+                value:
+                  error:
+                    code: INVALID_CURRENT_PASSWORD
+              samePassword:
+                summary: New password equals current password
+                value:
+                  error:
+                    code: SAME_PASSWORD
+      '401':
+        $ref: "../schemas/common.yaml#/responses/Unauthorized"
+      '404':
+        description: User not found (USER_NOT_FOUND).
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/common.yaml#/CodeOnlyErrorResponse"
+            examples:
+              userNotFound:
+                summary: User not found
+                value:
+                  error:
+                    code: USER_NOT_FOUND
+      '500':
+        $ref: "../schemas/common.yaml#/responses/InternalServerError"
+
+requestEmailVerification:
+  post:
+    operationId: requestEmailVerification
+    tags:
+      - User Security
+    summary: Send email verification link
+    description: >-
+      Creates a single-use 24-hour verification token and sends it to the current
+      user email. Requires APP_BASE_URL. Without SMTP configuration in
+      non-production, the link is printed to the server log. No request body.
+    security:
+      - bearerAuth: []
+    responses:
+      '202':
+        description: Verification email was sent (or logged in non-production).
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/user.yaml#/EmailVerificationRequestResponse"
+            examples:
+              sent:
+                summary: Verification email accepted
+                value:
+                  data:
+                    message: Verification email sent
+      '401':
+        $ref: "../schemas/common.yaml#/responses/Unauthorized"
+      '404':
+        description: User not found (USER_NOT_FOUND).
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/common.yaml#/CodeOnlyErrorResponse"
+            examples:
+              userNotFound:
+                summary: User not found
+                value:
+                  error:
+                    code: USER_NOT_FOUND
+      '409':
+        description: Email is already verified (EMAIL_ALREADY_VERIFIED).
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/common.yaml#/CodeOnlyErrorResponse"
+            examples:
+              alreadyVerified:
+                summary: Already verified
+                value:
+                  error:
+                    code: EMAIL_ALREADY_VERIFIED
+      '500':
+        $ref: "../schemas/common.yaml#/responses/InternalServerError"
+
+verifyEmail:
+  post:
+    operationId: verifyEmail
+    tags:
+      - User Security
+    summary: Verify email address with token
+    description: >-
+      Public endpoint. Consumes a single-use token, checks 24-hour expiry and
+      that the token email matches the current user email, then sets
+      emailVerifiedAt. Strict body.
+    security: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/user.yaml#/VerifyEmailRequest"
+          examples:
+            verify:
+              summary: Verification token
+              value:
+                token: "aBcDeFgHiJkLmNoPqRsTuVwXyZ0123456789abcdef"
+    responses:
+      '200':
+        description: Email verified.
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/user.yaml#/EmailVerifiedResponse"
+            examples:
+              verified:
+                summary: Email verified
+                value:
+                  data:
+                    emailVerified: true
+      '400':
+        description: >-
+          VALIDATION_ERROR (strict body validation), INVALID_TOKEN (missing,
+          used, email changed) or TOKEN_EXPIRED.
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - $ref: "../schemas/common.yaml#/ValidationErrorResponse"
+                - $ref: "../schemas/common.yaml#/CodeOnlyErrorResponse"
+            examples:
+              validationError:
+                summary: Validation error
+                value:
+                  error:
+                    code: VALIDATION_ERROR
+                    details:
+                      formErrors: []
+                      fieldErrors:
+                        token:
+                          - Too small: expected string to have >=32 characters
+              invalidToken:
+                summary: Invalid token
+                value:
+                  error:
+                    code: INVALID_TOKEN
+              tokenExpired:
+                summary: Expired token
+                value:
+                  error:
+                    code: TOKEN_EXPIRED
+      '409':
+        description: Email is already verified (EMAIL_ALREADY_VERIFIED).
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/common.yaml#/CodeOnlyErrorResponse"
+            examples:
+              alreadyVerified:
+                summary: Already verified
+                value:
+                  error:
+                    code: EMAIL_ALREADY_VERIFIED
+      '500':
+        $ref: "../schemas/common.yaml#/responses/InternalServerError"

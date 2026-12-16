@@ -1,0 +1,387 @@
+productImages:
+  parameters:
+    - $ref: "../schemas/common.yaml#/parameters/ImageProductIdPathParam"
+  get:
+    operationId: listProductImages
+    tags:
+      - Product Images
+    summary: List product images
+    description: >-
+      Public endpoint. Validates productId with the controller UUID regex.
+      Does not check product existence; an unknown product returns an empty list.
+    security: []
+    responses:
+      '200':
+        description: Product images ordered by sortOrder asc, createdAt asc.
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/product-image.yaml#/ProductImageListResponse"
+            examples:
+              list:
+                summary: Image list
+                value:
+                  data:
+                    - id: "d1e2f3a4-b5c6-4d7e-8f9a-0b1c2d3e4f5a"
+                      productId: "c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f"
+                      storageKey: "products/first.webp"
+                      altText: "Keyboard front view"
+                      sortOrder: 0
+                      isPrimary: true
+                      createdAt: "2026-12-16T09:15:00.000Z"
+      '400':
+        description: Invalid productId format (INVALID_PARAMETER).
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/common.yaml#/CodeOnlyErrorResponse"
+            examples:
+              invalidParameter:
+                summary: Invalid parameter
+                value:
+                  error:
+                    code: INVALID_PARAMETER
+      '500':
+        $ref: "../schemas/common.yaml#/responses/InternalServerError"
+  post:
+    operationId: addProductImage
+    tags:
+      - Product Images
+    summary: Add a product image
+    description: >-
+      Admin-only. Stores image metadata only (storageKey); no file upload exists.
+      The first image for a product becomes primary automatically. sortOrder
+      defaults to the current image count when omitted.
+    security:
+      - bearerAuth: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/product-image.yaml#/AddProductImageRequest"
+          examples:
+            add:
+              summary: Add image metadata
+              value:
+                storageKey: "products/first.webp"
+                altText: "Keyboard front view"
+                sortOrder: 0
+    responses:
+      '201':
+        description: Image added.
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/product-image.yaml#/ProductImageResponse"
+            examples:
+              created:
+                summary: Created image
+                value:
+                  data:
+                    id: "d1e2f3a4-b5c6-4d7e-8f9a-0b1c2d3e4f5a"
+                    productId: "c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f"
+                    storageKey: "products/first.webp"
+                    altText: "Keyboard front view"
+                    sortOrder: 0
+                    isPrimary: true
+                    createdAt: "2026-12-16T09:15:00.000Z"
+      '400':
+        description: INVALID_PARAMETER (path format) or VALIDATION_ERROR (strict body).
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - $ref: "../schemas/common.yaml#/CodeOnlyErrorResponse"
+                - $ref: "../schemas/common.yaml#/ValidationErrorResponse"
+            examples:
+              invalidParameter:
+                summary: Invalid product ID
+                value:
+                  error:
+                    code: INVALID_PARAMETER
+              validationError:
+                summary: Invalid body
+                value:
+                  error:
+                    code: VALIDATION_ERROR
+                    details:
+                      formErrors: []
+                      fieldErrors:
+                        storageKey:
+                          - Too small: expected string to have >=1 characters
+      '401':
+        $ref: "../schemas/common.yaml#/responses/Unauthorized"
+      '403':
+        $ref: "../schemas/common.yaml#/responses/Forbidden"
+      '404':
+        description: Product not found (PRODUCT_NOT_FOUND).
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/common.yaml#/CodeOnlyErrorResponse"
+            examples:
+              productNotFound:
+                summary: Product not found
+                value:
+                  error:
+                    code: PRODUCT_NOT_FOUND
+      '500':
+        $ref: "../schemas/common.yaml#/responses/InternalServerError"
+
+productImageById:
+  parameters:
+    - $ref: "../schemas/common.yaml#/parameters/ImageProductIdPathParam"
+    - $ref: "../schemas/common.yaml#/parameters/ImageIdPathParam"
+  get:
+    operationId: getProductImage
+    tags:
+      - Product Images
+    summary: Get one product image
+    description: >-
+      Public endpoint. Both path IDs must pass the controller UUID regex and the
+      image must belong to the product.
+    security: []
+    responses:
+      '200':
+        description: Image found.
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/product-image.yaml#/ProductImageResponse"
+            examples:
+              found:
+                summary: Image
+                value:
+                  data:
+                    id: "d1e2f3a4-b5c6-4d7e-8f9a-0b1c2d3e4f5a"
+                    productId: "c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f"
+                    storageKey: "products/first.webp"
+                    altText: "Keyboard front view"
+                    sortOrder: 0
+                    isPrimary: true
+                    createdAt: "2026-12-16T09:15:00.000Z"
+      '400':
+        description: Invalid productId or imageId format (INVALID_PARAMETER).
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/common.yaml#/CodeOnlyErrorResponse"
+            examples:
+              invalidParameter:
+                summary: Invalid parameter
+                value:
+                  error:
+                    code: INVALID_PARAMETER
+      '404':
+        description: Image not found for this product (IMAGE_NOT_FOUND).
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/common.yaml#/CodeOnlyErrorResponse"
+            examples:
+              imageNotFound:
+                summary: Image not found
+                value:
+                  error:
+                    code: IMAGE_NOT_FOUND
+      '500':
+        $ref: "../schemas/common.yaml#/responses/InternalServerError"
+  patch:
+    operationId: updateProductImage
+    tags:
+      - Product Images
+    summary: Update image metadata
+    description: Admin-only. Strict body with at least one property.
+    security:
+      - bearerAuth: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/product-image.yaml#/UpdateProductImageRequest"
+          examples:
+            update:
+              summary: Update alt text and order
+              value:
+                altText: "Updated alt text"
+                sortOrder: 5
+    responses:
+      '200':
+        description: Image updated.
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/product-image.yaml#/ProductImageResponse"
+            examples:
+              updated:
+                summary: Updated image
+                value:
+                  data:
+                    id: "d1e2f3a4-b5c6-4d7e-8f9a-0b1c2d3e4f5a"
+                    productId: "c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f"
+                    storageKey: "products/first.webp"
+                    altText: "Updated alt text"
+                    sortOrder: 5
+                    isPrimary: true
+                    createdAt: "2026-12-16T09:15:00.000Z"
+      '400':
+        description: INVALID_PARAMETER (path format) or VALIDATION_ERROR (strict body).
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - $ref: "../schemas/common.yaml#/CodeOnlyErrorResponse"
+                - $ref: "../schemas/common.yaml#/ValidationErrorResponse"
+            examples:
+              invalidParameter:
+                summary: Invalid parameter
+                value:
+                  error:
+                    code: INVALID_PARAMETER
+              validationError:
+                summary: Invalid body
+                value:
+                  error:
+                    code: VALIDATION_ERROR
+                    details:
+                      formErrors:
+                        - At least one field must be provided
+                      fieldErrors: {}
+      '401':
+        $ref: "../schemas/common.yaml#/responses/Unauthorized"
+      '403':
+        $ref: "../schemas/common.yaml#/responses/Forbidden"
+      '404':
+        description: Image not found for this product (IMAGE_NOT_FOUND).
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/common.yaml#/CodeOnlyErrorResponse"
+            examples:
+              imageNotFound:
+                summary: Image not found
+                value:
+                  error:
+                    code: IMAGE_NOT_FOUND
+      '500':
+        $ref: "../schemas/common.yaml#/responses/InternalServerError"
+  delete:
+    operationId: deleteProductImage
+    tags:
+      - Product Images
+    summary: Delete a product image
+    description: >-
+      Admin-only. If a primary image is deleted, the next image by sortOrder
+      then createdAt becomes primary. Returns 200 with a deletion marker.
+    security:
+      - bearerAuth: []
+    responses:
+      '200':
+        description: Image deleted.
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/product-image.yaml#/ProductImageDeletedResponse"
+            examples:
+              deleted:
+                summary: Deleted image
+                value:
+                  data:
+                    id: "d1e2f3a4-b5c6-4d7e-8f9a-0b1c2d3e4f5a"
+                    deleted: true
+      '400':
+        description: Invalid productId or imageId format (INVALID_PARAMETER).
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/common.yaml#/CodeOnlyErrorResponse"
+            examples:
+              invalidParameter:
+                summary: Invalid parameter
+                value:
+                  error:
+                    code: INVALID_PARAMETER
+      '401':
+        $ref: "../schemas/common.yaml#/responses/Unauthorized"
+      '403':
+        $ref: "../schemas/common.yaml#/responses/Forbidden"
+      '404':
+        description: Image not found for this product (IMAGE_NOT_FOUND).
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/common.yaml#/CodeOnlyErrorResponse"
+            examples:
+              imageNotFound:
+                summary: Image not found
+                value:
+                  error:
+                    code: IMAGE_NOT_FOUND
+      '500':
+        $ref: "../schemas/common.yaml#/responses/InternalServerError"
+
+productImagePrimary:
+  parameters:
+    - $ref: "../schemas/common.yaml#/parameters/ImageProductIdPathParam"
+    - $ref: "../schemas/common.yaml#/parameters/ImageIdPathParam"
+  patch:
+    operationId: setPrimaryProductImage
+    tags:
+      - Product Images
+    summary: Set an image as primary
+    description: >-
+      Admin-only. Unsets other primary images for the product and marks this
+      image primary. No request body.
+    security:
+      - bearerAuth: []
+    responses:
+      '200':
+        description: Primary image updated.
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/product-image.yaml#/ProductImageResponse"
+            examples:
+              updated:
+                summary: Primary image
+                value:
+                  data:
+                    id: "d1e2f3a4-b5c6-4d7e-8f9a-0b1c2d3e4f5a"
+                    productId: "c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f"
+                    storageKey: "products/first.webp"
+                    altText: "Keyboard front view"
+                    sortOrder: 0
+                    isPrimary: true
+                    createdAt: "2026-12-16T09:15:00.000Z"
+      '400':
+        description: Invalid productId or imageId format (INVALID_PARAMETER).
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/common.yaml#/CodeOnlyErrorResponse"
+            examples:
+              invalidParameter:
+                summary: Invalid parameter
+                value:
+                  error:
+                    code: INVALID_PARAMETER
+      '401':
+        $ref: "../schemas/common.yaml#/responses/Unauthorized"
+      '403':
+        $ref: "../schemas/common.yaml#/responses/Forbidden"
+      '404':
+        description: Image not found for this product (IMAGE_NOT_FOUND).
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/common.yaml#/CodeOnlyErrorResponse"
+            examples:
+              imageNotFound:
+                summary: Image not found
+                value:
+                  error:
+                    code: IMAGE_NOT_FOUND
+      '500':
+        $ref: "../schemas/common.yaml#/responses/InternalServerError"

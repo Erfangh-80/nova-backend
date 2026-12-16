@@ -1,0 +1,408 @@
+categories:
+  get:
+    operationId: listCategories
+    tags:
+      - Categories
+    summary: List categories
+    description: >-
+      Public paginated listing. The query schema is strict: unknown query
+      parameters return 400 VALIDATION_ERROR. Search matches name or description
+      case-insensitively.
+    security: []
+    parameters:
+      - $ref: "../schemas/common.yaml#/parameters/PageParam"
+      - $ref: "../schemas/common.yaml#/parameters/LimitParam"
+      - $ref: "../schemas/common.yaml#/parameters/SearchParam"
+      - $ref: "../schemas/common.yaml#/parameters/CategoryParentIdParam"
+      - $ref: "../schemas/common.yaml#/parameters/CategorySortParam"
+    responses:
+      '200':
+        description: Paginated category list.
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/category.yaml#/CategoryListResponse"
+            examples:
+              list:
+                summary: Category page
+                value:
+                  data:
+                    - id: "b1c2d3e4-f5a6-4b7c-8d9e-0f1a2b3c4d5e"
+                      name: Keyboards
+                      slug: keyboards
+                      description: Mechanical keyboards
+                      parentId: null
+                      createdAt: "2026-12-16T09:00:00.000Z"
+                      updatedAt: "2026-12-16T09:00:00.000Z"
+                  meta:
+                    page: 1
+                    limit: 20
+                    total: 1
+                    totalPages: 1
+      '400':
+        $ref: "../schemas/common.yaml#/responses/FieldValidationError"
+      '500':
+        $ref: "../schemas/common.yaml#/responses/InternalServerError"
+  post:
+    operationId: createCategory
+    tags:
+      - Categories
+    summary: Create a category
+    description: >-
+      Admin-only. Requires a valid Bearer token and an active user whose current
+      database role is ADMIN. Strict body.
+    security:
+      - bearerAuth: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/category.yaml#/CreateCategoryRequest"
+          examples:
+            create:
+              summary: New category
+              value:
+                name: Keyboards
+                slug: keyboards
+                description: Mechanical keyboards
+    responses:
+      '201':
+        description: Category created.
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/category.yaml#/CategoryResponse"
+            examples:
+              created:
+                summary: Created category
+                value:
+                  data:
+                    id: "b1c2d3e4-f5a6-4b7c-8d9e-0f1a2b3c4d5e"
+                    name: Keyboards
+                    slug: keyboards
+                    description: Mechanical keyboards
+                    parentId: null
+                    createdAt: "2026-12-16T09:00:00.000Z"
+                    updatedAt: "2026-12-16T09:00:00.000Z"
+      '400':
+        $ref: "../schemas/common.yaml#/responses/FieldValidationError"
+      '401':
+        $ref: "../schemas/common.yaml#/responses/Unauthorized"
+      '403':
+        $ref: "../schemas/common.yaml#/responses/Forbidden"
+      '404':
+        description: Parent category not found (PARENT_NOT_FOUND).
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/common.yaml#/CodeOnlyErrorResponse"
+            examples:
+              parentNotFound:
+                summary: Parent not found
+                value:
+                  error:
+                    code: PARENT_NOT_FOUND
+      '409':
+        description: Category slug already exists (SLUG_ALREADY_EXISTS).
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/common.yaml#/CodeOnlyErrorResponse"
+            examples:
+              slugExists:
+                summary: Duplicate slug
+                value:
+                  error:
+                    code: SLUG_ALREADY_EXISTS
+      '500':
+        $ref: "../schemas/common.yaml#/responses/InternalServerError"
+
+categoryBySlug:
+  parameters:
+    - $ref: "../schemas/common.yaml#/parameters/CategorySlugPathParam"
+  get:
+    operationId: getCategoryBySlug
+    tags:
+      - Categories
+    summary: Get category by slug
+    description: Public lookup by exact stored slug (slugs are stored lowercased).
+    security: []
+    responses:
+      '200':
+        description: Category found.
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/category.yaml#/CategoryResponse"
+            examples:
+              found:
+                summary: Category
+                value:
+                  data:
+                    id: "b1c2d3e4-f5a6-4b7c-8d9e-0f1a2b3c4d5e"
+                    name: Keyboards
+                    slug: keyboards
+                    description: Mechanical keyboards
+                    parentId: null
+                    createdAt: "2026-12-16T09:00:00.000Z"
+                    updatedAt: "2026-12-16T09:00:00.000Z"
+      '400':
+        description: Empty slug parameter (INVALID_CATEGORY_SLUG). Normally unreachable through the router.
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/common.yaml#/CodeOnlyErrorResponse"
+            examples:
+              invalidSlug:
+                summary: Invalid slug
+                value:
+                  error:
+                    code: INVALID_CATEGORY_SLUG
+      '404':
+        description: Category not found (CATEGORY_NOT_FOUND).
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/common.yaml#/CodeOnlyErrorResponse"
+            examples:
+              notFound:
+                summary: Category not found
+                value:
+                  error:
+                    code: CATEGORY_NOT_FOUND
+      '500':
+        $ref: "../schemas/common.yaml#/responses/InternalServerError"
+
+categoryById:
+  parameters:
+    - $ref: "../schemas/common.yaml#/parameters/CategoryIdPathParam"
+  get:
+    operationId: getCategory
+    tags:
+      - Categories
+    summary: Get category by ID
+    description: Public lookup. The route does not validate UUID format.
+    security: []
+    responses:
+      '200':
+        description: Category found.
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/category.yaml#/CategoryResponse"
+            examples:
+              found:
+                summary: Category
+                value:
+                  data:
+                    id: "b1c2d3e4-f5a6-4b7c-8d9e-0f1a2b3c4d5e"
+                    name: Keyboards
+                    slug: keyboards
+                    description: Mechanical keyboards
+                    parentId: null
+                    createdAt: "2026-12-16T09:00:00.000Z"
+                    updatedAt: "2026-12-16T09:00:00.000Z"
+      '400':
+        description: Empty category ID (INVALID_CATEGORY_ID). Normally unreachable through the router.
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/common.yaml#/CodeOnlyErrorResponse"
+            examples:
+              invalidId:
+                summary: Invalid category ID
+                value:
+                  error:
+                    code: INVALID_CATEGORY_ID
+      '404':
+        description: Category not found (CATEGORY_NOT_FOUND).
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/common.yaml#/CodeOnlyErrorResponse"
+            examples:
+              notFound:
+                summary: Category not found
+                value:
+                  error:
+                    code: CATEGORY_NOT_FOUND
+      '500':
+        $ref: "../schemas/common.yaml#/responses/InternalServerError"
+  patch:
+    operationId: updateCategory
+    tags:
+      - Categories
+    summary: Update a category
+    description: >-
+      Admin-only. Strict body with at least one field. Self-parenting and
+      ancestor cycles are rejected with CIRCULAR_REFERENCE.
+    security:
+      - bearerAuth: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/category.yaml#/UpdateCategoryRequest"
+          examples:
+            update:
+              summary: Rename category
+              value:
+                name: Updated Keyboards
+    responses:
+      '200':
+        description: Category updated.
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/category.yaml#/CategoryResponse"
+            examples:
+              updated:
+                summary: Updated category
+                value:
+                  data:
+                    id: "b1c2d3e4-f5a6-4b7c-8d9e-0f1a2b3c4d5e"
+                    name: Updated Keyboards
+                    slug: keyboards
+                    description: Mechanical keyboards
+                    parentId: null
+                    createdAt: "2026-12-16T09:00:00.000Z"
+                    updatedAt: "2026-12-16T09:30:00.000Z"
+      '400':
+        description: >-
+          VALIDATION_ERROR (strict body), INVALID_CATEGORY_ID, or
+          CIRCULAR_REFERENCE.
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - $ref: "../schemas/common.yaml#/FieldValidationErrorResponse"
+                - $ref: "../schemas/common.yaml#/CodeOnlyErrorResponse"
+            examples:
+              validationError:
+                summary: Validation error
+                value:
+                  error:
+                    code: VALIDATION_ERROR
+                    details:
+                      name:
+                        - Too big: expected string to have <=180 characters
+              invalidCategoryId:
+                summary: Invalid category ID
+                value:
+                  error:
+                    code: INVALID_CATEGORY_ID
+              circularReference:
+                summary: Circular hierarchy
+                value:
+                  error:
+                    code: CIRCULAR_REFERENCE
+      '401':
+        $ref: "../schemas/common.yaml#/responses/Unauthorized"
+      '403':
+        $ref: "../schemas/common.yaml#/responses/Forbidden"
+      '404':
+        description: Category not found (CATEGORY_NOT_FOUND) or parent not found (PARENT_NOT_FOUND).
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/common.yaml#/CodeOnlyErrorResponse"
+            examples:
+              categoryNotFound:
+                summary: Category not found
+                value:
+                  error:
+                    code: CATEGORY_NOT_FOUND
+              parentNotFound:
+                summary: Parent not found
+                value:
+                  error:
+                    code: PARENT_NOT_FOUND
+      '409':
+        description: Category slug already exists (SLUG_ALREADY_EXISTS).
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/common.yaml#/CodeOnlyErrorResponse"
+            examples:
+              slugExists:
+                summary: Duplicate slug
+                value:
+                  error:
+                    code: SLUG_ALREADY_EXISTS
+      '500':
+        $ref: "../schemas/common.yaml#/responses/InternalServerError"
+  delete:
+    operationId: deleteCategory
+    tags:
+      - Categories
+    summary: Delete a category
+    description: >-
+      Admin-only. Deletion is blocked when the category still has products or
+      child categories. Returns 200 with a deletion marker.
+    security:
+      - bearerAuth: []
+    responses:
+      '200':
+        description: Category deleted.
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/category.yaml#/CategoryDeletedResponse"
+            examples:
+              deleted:
+                summary: Deleted category
+                value:
+                  data:
+                    id: "b1c2d3e4-f5a6-4b7c-8d9e-0f1a2b3c4d5e"
+                    deleted: true
+      '400':
+        description: Empty category ID (INVALID_CATEGORY_ID).
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/common.yaml#/CodeOnlyErrorResponse"
+            examples:
+              invalidId:
+                summary: Invalid category ID
+                value:
+                  error:
+                    code: INVALID_CATEGORY_ID
+      '401':
+        $ref: "../schemas/common.yaml#/responses/Unauthorized"
+      '403':
+        $ref: "../schemas/common.yaml#/responses/Forbidden"
+      '404':
+        description: Category not found (CATEGORY_NOT_FOUND).
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/common.yaml#/CodeOnlyErrorResponse"
+            examples:
+              notFound:
+                summary: Category not found
+                value:
+                  error:
+                    code: CATEGORY_NOT_FOUND
+      '409':
+        description: >-
+          Category still has products (CATEGORY_HAS_PRODUCTS) or child
+          categories (CATEGORY_HAS_CHILDREN).
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/common.yaml#/CodeOnlyErrorResponse"
+            examples:
+              hasProducts:
+                summary: Category has products
+                value:
+                  error:
+                    code: CATEGORY_HAS_PRODUCTS
+              hasChildren:
+                summary: Category has children
+                value:
+                  error:
+                    code: CATEGORY_HAS_CHILDREN
+      '500':
+        $ref: "../schemas/common.yaml#/responses/InternalServerError"

@@ -1,0 +1,310 @@
+cart:
+  get:
+    operationId: getCart
+    tags:
+      - Cart
+    summary: Get current user cart
+    description: >-
+      Returns the cart with derived totals. When the user has no cart record,
+      returns 200 with id null, empty items, totalQuantity 0 and totalPrice "0.00".
+      Uses Bearer auth only (no active-user check).
+    security:
+      - bearerAuth: []
+    responses:
+      '200':
+        description: Cart contents and totals.
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/cart.yaml#/CartResponse"
+            examples:
+              emptyCart:
+                summary: Empty cart
+                value:
+                  data:
+                    id: null
+                    items: []
+                    totalQuantity: 0
+                    totalPrice: "0.00"
+              populatedCart:
+                summary: Cart with items
+                value:
+                  data:
+                    id: "f1a2b3c4-d5e6-4f7a-8b9c-0d1e2f3a4b5c"
+                    items:
+                      - id: "a2b3c4d5-e6f7-4a8b-9c0d-1e2f3a4b5c6d"
+                        productId: "c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f"
+                        quantity: 2
+                        unitPrice: "1000"
+                        lineTotal: "2000.00"
+                        product:
+                          id: "c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f"
+                          name: Mechanical Keyboard
+                          slug: mechanical-keyboard
+                          price: "1000"
+                          stock: 10
+                    totalQuantity: 2
+                    totalPrice: "2000.00"
+      '401':
+        $ref: "../schemas/common.yaml#/responses/Unauthorized"
+      '500':
+        $ref: "../schemas/common.yaml#/responses/InternalServerError"
+  delete:
+    operationId: clearCart
+    tags:
+      - Cart
+    summary: Clear current user cart
+    description: Removes all items from the current user's cart and returns the empty cart.
+    security:
+      - bearerAuth: []
+    responses:
+      '200':
+        description: Cart cleared.
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/cart.yaml#/CartResponse"
+            examples:
+              cleared:
+                summary: Cleared cart
+                value:
+                  data:
+                    id: "f1a2b3c4-d5e6-4f7a-8b9c-0d1e2f3a4b5c"
+                    items: []
+                    totalQuantity: 0
+                    totalPrice: "0.00"
+      '401':
+        $ref: "../schemas/common.yaml#/responses/Unauthorized"
+      '500':
+        $ref: "../schemas/common.yaml#/responses/InternalServerError"
+
+cartItems:
+  post:
+    operationId: addCartItem
+    tags:
+      - Cart
+    summary: Add a product to cart
+    description: >-
+      Non-strict body. Product must exist, be active and PUBLISHED. Adding an
+      existing product increments quantity. Stock is checked against the
+      resulting quantity. Runs in a serializable transaction.
+    security:
+      - bearerAuth: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/cart.yaml#/AddCartItemRequest"
+          examples:
+            addItem:
+              summary: Add two items
+              value:
+                productId: "c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f"
+                quantity: 2
+    responses:
+      '201':
+        description: Cart updated.
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/cart.yaml#/CartResponse"
+            examples:
+              added:
+                summary: Cart after add
+                value:
+                  data:
+                    id: "f1a2b3c4-d5e6-4f7a-8b9c-0d1e2f3a4b5c"
+                    items:
+                      - id: "a2b3c4d5-e6f7-4a8b-9c0d-1e2f3a4b5c6d"
+                        productId: "c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f"
+                        quantity: 2
+                        unitPrice: "1000"
+                        lineTotal: "2000.00"
+                        product:
+                          id: "c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f"
+                          name: Mechanical Keyboard
+                          slug: mechanical-keyboard
+                          price: "1000"
+                          stock: 10
+                    totalQuantity: 2
+                    totalPrice: "2000.00"
+      '400':
+        $ref: "../schemas/common.yaml#/responses/ValidationError"
+      '401':
+        $ref: "../schemas/common.yaml#/responses/Unauthorized"
+      '404':
+        description: Product does not exist or is not active/published (PRODUCT_NOT_AVAILABLE).
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/common.yaml#/ErrorResponse"
+            examples:
+              productNotAvailable:
+                summary: Product not available
+                value:
+                  error:
+                    code: PRODUCT_NOT_AVAILABLE
+                    message: Product is not available.
+      '409':
+        description: Requested quantity exceeds available stock (INSUFFICIENT_STOCK).
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/common.yaml#/ErrorResponse"
+            examples:
+              insufficientStock:
+                summary: Insufficient stock
+                value:
+                  error:
+                    code: INSUFFICIENT_STOCK
+                    message: Requested quantity exceeds available stock.
+      '500':
+        $ref: "../schemas/common.yaml#/responses/InternalServerError"
+
+cartItem:
+  parameters:
+    - $ref: "../schemas/common.yaml#/parameters/CartProductIdPathParam"
+  patch:
+    operationId: updateCartItem
+    tags:
+      - Cart
+    summary: Update cart item quantity
+    description: >-
+      Validates path productId as UUID and non-strict body quantity. Product must
+      remain active and published. Returns the updated cart.
+    security:
+      - bearerAuth: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/cart.yaml#/UpdateCartItemRequest"
+          examples:
+            updateQuantity:
+              summary: Set quantity to two
+              value:
+                quantity: 2
+    responses:
+      '200':
+        description: Cart updated.
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/cart.yaml#/CartResponse"
+            examples:
+              updated:
+                summary: Cart after update
+                value:
+                  data:
+                    id: "f1a2b3c4-d5e6-4f7a-8b9c-0d1e2f3a4b5c"
+                    items:
+                      - id: "a2b3c4d5-e6f7-4a8b-9c0d-1e2f3a4b5c6d"
+                        productId: "c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f"
+                        quantity: 2
+                        unitPrice: "1000"
+                        lineTotal: "2000.00"
+                        product:
+                          id: "c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f"
+                          name: Mechanical Keyboard
+                          slug: mechanical-keyboard
+                          price: "1000"
+                          stock: 10
+                    totalQuantity: 2
+                    totalPrice: "2000.00"
+      '400':
+        $ref: "../schemas/common.yaml#/responses/ParamsBodyValidationError"
+      '401':
+        $ref: "../schemas/common.yaml#/responses/Unauthorized"
+      '404':
+        description: >-
+          CART_NOT_FOUND, ITEM_NOT_FOUND or PRODUCT_NOT_AVAILABLE. Each includes
+          a message; CART_NOT_FOUND and ITEM_NOT_FOUND use the same message.
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/common.yaml#/ErrorResponse"
+            examples:
+              cartNotFound:
+                summary: Cart not found
+                value:
+                  error:
+                    code: CART_NOT_FOUND
+                    message: Cart item was not found.
+              itemNotFound:
+                summary: Item not found
+                value:
+                  error:
+                    code: ITEM_NOT_FOUND
+                    message: Cart item was not found.
+              productNotAvailable:
+                summary: Product not available
+                value:
+                  error:
+                    code: PRODUCT_NOT_AVAILABLE
+                    message: Product is not available.
+      '409':
+        description: Requested quantity exceeds available stock (INSUFFICIENT_STOCK).
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/common.yaml#/ErrorResponse"
+            examples:
+              insufficientStock:
+                summary: Insufficient stock
+                value:
+                  error:
+                    code: INSUFFICIENT_STOCK
+                    message: Requested quantity exceeds available stock.
+      '500':
+        $ref: "../schemas/common.yaml#/responses/InternalServerError"
+  delete:
+    operationId: removeCartItem
+    tags:
+      - Cart
+    summary: Remove a product from cart
+    description: Validates productId as UUID and removes the matching item from the current user's cart.
+    security:
+      - bearerAuth: []
+    responses:
+      '200':
+        description: Cart updated.
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/cart.yaml#/CartResponse"
+            examples:
+              removed:
+                summary: Cart after removal
+                value:
+                  data:
+                    id: "f1a2b3c4-d5e6-4f7a-8b9c-0d1e2f3a4b5c"
+                    items: []
+                    totalQuantity: 0
+                    totalPrice: "0.00"
+      '400':
+        $ref: "../schemas/common.yaml#/responses/ValidationError"
+      '401':
+        $ref: "../schemas/common.yaml#/responses/Unauthorized"
+      '404':
+        description: CART_NOT_FOUND or ITEM_NOT_FOUND. Both include the same message.
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/common.yaml#/ErrorResponse"
+            examples:
+              cartNotFound:
+                summary: Cart not found
+                value:
+                  error:
+                    code: CART_NOT_FOUND
+                    message: Cart item was not found.
+              itemNotFound:
+                summary: Item not found
+                value:
+                  error:
+                    code: ITEM_NOT_FOUND
+                    message: Cart item was not found.
+      '500':
+        $ref: "../schemas/common.yaml#/responses/InternalServerError"

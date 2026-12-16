@@ -1,0 +1,112 @@
+ProductImage:
+  type: object
+  description: Product image metadata stored in Prisma. Only storageKey is stored; no URL or upload is provided.
+  required:
+    - id
+    - productId
+    - storageKey
+    - altText
+    - sortOrder
+    - isPrimary
+    - createdAt
+  additionalProperties: false
+  properties:
+    id:
+      type: string
+      format: uuid
+    productId:
+      type: string
+      format: uuid
+    storageKey:
+      type: string
+    altText:
+      type:
+        - string
+        - "null"
+    sortOrder:
+      type: integer
+      minimum: 0
+    isPrimary:
+      type: boolean
+    createdAt:
+      type: string
+      format: date-time
+
+AddProductImageRequest:
+  type: object
+  description: Strict body. Unknown properties are rejected.
+  required:
+    - storageKey
+  additionalProperties: false
+  properties:
+    storageKey:
+      type: string
+      minLength: 1
+      maxLength: 1000
+      description: Trimmed before validation. Storage key only; no file upload endpoint exists.
+    altText:
+      type:
+        - string
+        - "null"
+      maxLength: 500
+      description: Optional and nullable. Trimmed before validation.
+    sortOrder:
+      type: integer
+      minimum: 0
+      description: Optional. Defaults to the current image count for the product.
+
+UpdateProductImageRequest:
+  type: object
+  description: Strict body. Unknown properties are rejected. At least one property is required.
+  minProperties: 1
+  additionalProperties: false
+  properties:
+    altText:
+      type:
+        - string
+        - "null"
+      maxLength: 500
+      description: Optional and nullable. Trimmed before validation.
+    sortOrder:
+      type: integer
+      minimum: 0
+
+ProductImageResponse:
+  type: object
+  required:
+    - data
+  additionalProperties: false
+  properties:
+    data:
+      $ref: "#/ProductImage"
+
+ProductImageListResponse:
+  type: object
+  required:
+    - data
+  additionalProperties: false
+  properties:
+    data:
+      type: array
+      items:
+        $ref: "#/ProductImage"
+
+ProductImageDeletedResponse:
+  type: object
+  required:
+    - data
+  additionalProperties: false
+  properties:
+    data:
+      type: object
+      required:
+        - id
+        - deleted
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        deleted:
+          type: boolean
+          const: true

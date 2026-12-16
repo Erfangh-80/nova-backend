@@ -1,0 +1,313 @@
+addresses:
+  post:
+    operationId: createAddress
+    tags:
+      - Addresses
+    summary: Create user address
+    description: >-
+      Strict body. The first address becomes default. Sending isDefault true
+      unsets any previous default. Uses Bearer auth only (no active-user check).
+    security:
+      - bearerAuth: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/address.yaml#/CreateAddressRequest"
+          examples:
+            createAddress:
+              summary: New address
+              value:
+                title: Home
+                receiverName: Test User
+                receiverPhone: "09123456789"
+                province: Hamedan
+                city: Hamedan
+                address: "Main Street, Building 10"
+                postalCode: "1234567890"
+                plaque: "10"
+                unit: "2"
+    responses:
+      '201':
+        description: Address created.
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/address.yaml#/AddressResponse"
+            examples:
+              created:
+                summary: Created address
+                value:
+                  data:
+                    id: "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d"
+                    userId: "8f14e45f-ceea-4e7a-9b0b-2c1f0e6c9a11"
+                    title: Home
+                    receiverName: Test User
+                    receiverPhone: "09123456789"
+                    province: Hamedan
+                    city: Hamedan
+                    address: "Main Street, Building 10"
+                    postalCode: "1234567890"
+                    unit: "2"
+                    plaque: "10"
+                    isDefault: true
+                    createdAt: "2026-12-16T10:10:00.000Z"
+                    updatedAt: "2026-12-16T10:10:00.000Z"
+      '400':
+        $ref: "../schemas/common.yaml#/responses/ValidationError"
+      '401':
+        $ref: "../schemas/common.yaml#/responses/Unauthorized"
+      '500':
+        $ref: "../schemas/common.yaml#/responses/InternalServerError"
+  get:
+    operationId: listAddresses
+    tags:
+      - Addresses
+    summary: List current user addresses
+    description: Returns only the addresses of the authenticated user, ordered by isDefault desc then createdAt desc.
+    security:
+      - bearerAuth: []
+    responses:
+      '200':
+        description: Address list.
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/address.yaml#/AddressListResponse"
+            examples:
+              list:
+                summary: User addresses
+                value:
+                  data:
+                    - id: "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d"
+                      userId: "8f14e45f-ceea-4e7a-9b0b-2c1f0e6c9a11"
+                      title: Home
+                      receiverName: Test User
+                      receiverPhone: "09123456789"
+                      province: Hamedan
+                      city: Hamedan
+                      address: "Main Street, Building 10"
+                      postalCode: "1234567890"
+                      unit: "2"
+                      plaque: "10"
+                      isDefault: true
+                      createdAt: "2026-12-16T10:10:00.000Z"
+                      updatedAt: "2026-12-16T10:10:00.000Z"
+      '401':
+        $ref: "../schemas/common.yaml#/responses/Unauthorized"
+      '500':
+        $ref: "../schemas/common.yaml#/responses/InternalServerError"
+
+addressById:
+  parameters:
+    - $ref: "../schemas/common.yaml#/parameters/AddressIdPathParam"
+  get:
+    operationId: getAddress
+    tags:
+      - Addresses
+    summary: Get one user address
+    description: Returns an address owned by the authenticated user. Missing or foreign addresses return ADDRESS_NOT_FOUND.
+    security:
+      - bearerAuth: []
+    responses:
+      '200':
+        description: Address found.
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/address.yaml#/AddressResponse"
+            examples:
+              found:
+                summary: Address
+                value:
+                  data:
+                    id: "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d"
+                    userId: "8f14e45f-ceea-4e7a-9b0b-2c1f0e6c9a11"
+                    title: Home
+                    receiverName: Test User
+                    receiverPhone: "09123456789"
+                    province: Hamedan
+                    city: Hamedan
+                    address: "Main Street, Building 10"
+                    postalCode: "1234567890"
+                    unit: "2"
+                    plaque: "10"
+                    isDefault: true
+                    createdAt: "2026-12-16T10:10:00.000Z"
+                    updatedAt: "2026-12-16T10:10:00.000Z"
+      '401':
+        $ref: "../schemas/common.yaml#/responses/Unauthorized"
+      '404':
+        description: Address not found or belongs to another user (ADDRESS_NOT_FOUND).
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/common.yaml#/CodeOnlyErrorResponse"
+            examples:
+              notFound:
+                summary: Address not found
+                value:
+                  error:
+                    code: ADDRESS_NOT_FOUND
+      '500':
+        $ref: "../schemas/common.yaml#/responses/InternalServerError"
+  patch:
+    operationId: updateAddress
+    tags:
+      - Addresses
+    summary: Update one user address
+    description: >-
+      Strict body with at least one field. isDefault is not accepted here; use
+      the dedicated default endpoint.
+    security:
+      - bearerAuth: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/address.yaml#/UpdateAddressRequest"
+          examples:
+            updateAddress:
+              summary: Update title
+              value:
+                title: Updated Home
+    responses:
+      '200':
+        description: Address updated.
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/address.yaml#/AddressResponse"
+            examples:
+              updated:
+                summary: Updated address
+                value:
+                  data:
+                    id: "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d"
+                    userId: "8f14e45f-ceea-4e7a-9b0b-2c1f0e6c9a11"
+                    title: Updated Home
+                    receiverName: Test User
+                    receiverPhone: "09123456789"
+                    province: Hamedan
+                    city: Hamedan
+                    address: "Main Street, Building 10"
+                    postalCode: "1234567890"
+                    unit: "2"
+                    plaque: "10"
+                    isDefault: true
+                    createdAt: "2026-12-16T10:10:00.000Z"
+                    updatedAt: "2026-12-16T10:15:00.000Z"
+      '400':
+        $ref: "../schemas/common.yaml#/responses/ValidationError"
+      '401':
+        $ref: "../schemas/common.yaml#/responses/Unauthorized"
+      '404':
+        description: Address not found or belongs to another user (ADDRESS_NOT_FOUND).
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/common.yaml#/CodeOnlyErrorResponse"
+            examples:
+              notFound:
+                summary: Address not found
+                value:
+                  error:
+                    code: ADDRESS_NOT_FOUND
+      '500':
+        $ref: "../schemas/common.yaml#/responses/InternalServerError"
+  delete:
+    operationId: deleteAddress
+    tags:
+      - Addresses
+    summary: Delete one user address
+    description: >-
+      Deletes an owned address. If the deleted address was default, the oldest
+      remaining address becomes default.
+    security:
+      - bearerAuth: []
+    responses:
+      '200':
+        description: Address deleted. Returns 200 with deletion marker, not 204.
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/address.yaml#/AddressDeletedResponse"
+            examples:
+              deleted:
+                summary: Deleted address
+                value:
+                  data:
+                    id: "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d"
+                    deleted: true
+      '401':
+        $ref: "../schemas/common.yaml#/responses/Unauthorized"
+      '404':
+        description: Address not found or belongs to another user (ADDRESS_NOT_FOUND).
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/common.yaml#/CodeOnlyErrorResponse"
+            examples:
+              notFound:
+                summary: Address not found
+                value:
+                  error:
+                    code: ADDRESS_NOT_FOUND
+      '500':
+        $ref: "../schemas/common.yaml#/responses/InternalServerError"
+
+addressDefault:
+  parameters:
+    - $ref: "../schemas/common.yaml#/parameters/AddressIdPathParam"
+  patch:
+    operationId: setDefaultAddress
+    tags:
+      - Addresses
+    summary: Set an address as default
+    description: Marks the owned address as default and unsets any other default address. No request body.
+    security:
+      - bearerAuth: []
+    responses:
+      '200':
+        description: Default address updated.
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/address.yaml#/AddressResponse"
+            examples:
+              updated:
+                summary: Default address
+                value:
+                  data:
+                    id: "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d"
+                    userId: "8f14e45f-ceea-4e7a-9b0b-2c1f0e6c9a11"
+                    title: Work
+                    receiverName: Test User
+                    receiverPhone: "09123456789"
+                    province: Hamedan
+                    city: Hamedan
+                    address: "Office Street, Building 20"
+                    postalCode: "1234567890"
+                    unit: "2"
+                    plaque: "20"
+                    isDefault: true
+                    createdAt: "2026-12-16T10:10:00.000Z"
+                    updatedAt: "2026-12-16T10:20:00.000Z"
+      '401':
+        $ref: "../schemas/common.yaml#/responses/Unauthorized"
+      '404':
+        description: Address not found or belongs to another user (ADDRESS_NOT_FOUND).
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/common.yaml#/CodeOnlyErrorResponse"
+            examples:
+              notFound:
+                summary: Address not found
+                value:
+                  error:
+                    code: ADDRESS_NOT_FOUND
+      '500':
+        $ref: "../schemas/common.yaml#/responses/InternalServerError"

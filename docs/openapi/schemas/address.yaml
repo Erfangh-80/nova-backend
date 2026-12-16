@@ -1,0 +1,209 @@
+Address:
+  type: object
+  description: User address stored in Prisma. All fields are returned by address endpoints.
+  required:
+    - id
+    - userId
+    - title
+    - receiverName
+    - receiverPhone
+    - province
+    - city
+    - address
+    - postalCode
+    - unit
+    - plaque
+    - isDefault
+    - createdAt
+    - updatedAt
+  additionalProperties: false
+  properties:
+    id:
+      type: string
+      format: uuid
+    userId:
+      type: string
+      format: uuid
+    title:
+      type: string
+    receiverName:
+      type: string
+    receiverPhone:
+      type: string
+    province:
+      type: string
+    city:
+      type: string
+    address:
+      type: string
+    postalCode:
+      type: string
+    unit:
+      type:
+        - string
+        - "null"
+    plaque:
+      type:
+        - string
+        - "null"
+    isDefault:
+      type: boolean
+    createdAt:
+      type: string
+      format: date-time
+    updatedAt:
+      type: string
+      format: date-time
+
+CreateAddressRequest:
+  type: object
+  description: >-
+    Strict body. Unknown properties are rejected. The first address for a user
+    automatically becomes the default.
+  required:
+    - title
+    - receiverName
+    - receiverPhone
+    - province
+    - city
+    - address
+    - postalCode
+  additionalProperties: false
+  properties:
+    title:
+      type: string
+      minLength: 1
+      maxLength: 100
+      description: Trimmed before validation.
+    receiverName:
+      type: string
+      minLength: 2
+      maxLength: 150
+      description: Trimmed before validation.
+    receiverPhone:
+      type: string
+      pattern: '^09\d{9}$'
+    province:
+      type: string
+      minLength: 1
+      maxLength: 100
+      description: Trimmed before validation.
+    city:
+      type: string
+      minLength: 1
+      maxLength: 100
+      description: Trimmed before validation.
+    address:
+      type: string
+      minLength: 5
+      maxLength: 1000
+      description: Trimmed before validation.
+    postalCode:
+      type: string
+      pattern: '^\d{10}$'
+    unit:
+      type:
+        - string
+        - "null"
+      maxLength: 30
+      description: Optional and nullable. Trimmed before validation.
+    plaque:
+      type:
+        - string
+        - "null"
+      maxLength: 30
+      description: Optional and nullable. Trimmed before validation.
+    isDefault:
+      type: boolean
+
+UpdateAddressRequest:
+  type: object
+  description: >-
+    Strict body. Unknown properties are rejected. At least one property is
+    required. isDefault is not accepted here; use PATCH /users/me/addresses/{addressId}/default.
+  minProperties: 1
+  additionalProperties: false
+  properties:
+    title:
+      type: string
+      minLength: 1
+      maxLength: 100
+      description: Trimmed before validation.
+    receiverName:
+      type: string
+      minLength: 2
+      maxLength: 150
+      description: Trimmed before validation.
+    receiverPhone:
+      type: string
+      pattern: '^09\d{9}$'
+    province:
+      type: string
+      minLength: 1
+      maxLength: 100
+      description: Trimmed before validation.
+    city:
+      type: string
+      minLength: 1
+      maxLength: 100
+      description: Trimmed before validation.
+    address:
+      type: string
+      minLength: 5
+      maxLength: 1000
+      description: Trimmed before validation.
+    postalCode:
+      type: string
+      pattern: '^\d{10}$'
+    unit:
+      type:
+        - string
+        - "null"
+      maxLength: 30
+      description: Optional and nullable. Trimmed before validation.
+    plaque:
+      type:
+        - string
+        - "null"
+      maxLength: 30
+      description: Optional and nullable. Trimmed before validation.
+
+AddressResponse:
+  type: object
+  required:
+    - data
+  additionalProperties: false
+  properties:
+    data:
+      $ref: "#/Address"
+
+AddressListResponse:
+  type: object
+  required:
+    - data
+  additionalProperties: false
+  properties:
+    data:
+      type: array
+      items:
+        $ref: "#/Address"
+
+AddressDeletedResponse:
+  type: object
+  required:
+    - data
+  additionalProperties: false
+  properties:
+    data:
+      type: object
+      required:
+        - id
+        - deleted
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        deleted:
+          type: boolean
+          const: true

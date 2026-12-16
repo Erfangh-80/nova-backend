@@ -1,0 +1,191 @@
+OrderStatus:
+  type: string
+  enum:
+    - PENDING
+    - CONFIRMED
+    - PROCESSING
+    - SHIPPED
+    - DELIVERED
+    - CANCELLED
+
+OrderAddress:
+  type: object
+  description: Snapshot of the address at order creation time.
+  required:
+    - receiverName
+    - receiverPhone
+    - province
+    - city
+    - address
+    - postalCode
+    - unit
+    - plaque
+  additionalProperties: false
+  properties:
+    receiverName:
+      type: string
+    receiverPhone:
+      type: string
+    province:
+      type: string
+    city:
+      type: string
+    address:
+      type: string
+    postalCode:
+      type: string
+    unit:
+      type:
+        - string
+        - "null"
+    plaque:
+      type:
+        - string
+        - "null"
+
+OrderItem:
+  type: object
+  description: Snapshot of a purchased product. productId becomes null if the product is deleted.
+  required:
+    - id
+    - productId
+    - productName
+    - productSlug
+    - unitPrice
+    - quantity
+    - lineTotal
+  additionalProperties: false
+  properties:
+    id:
+      type: string
+      format: uuid
+    productId:
+      type:
+        - string
+        - "null"
+      format: uuid
+    productName:
+      type: string
+    productSlug:
+      type: string
+    unitPrice:
+      type: string
+      pattern: '^\d+\.\d{2}$'
+      description: Fixed two-decimal string.
+    quantity:
+      type: integer
+      minimum: 1
+    lineTotal:
+      type: string
+      pattern: '^\d+\.\d{2}$'
+      description: Fixed two-decimal string.
+
+Order:
+  type: object
+  description: >-
+    Order contract. The database stores address snapshots as flat columns;
+    the API nests them under address. All monetary fields are fixed two-decimal strings.
+  required:
+    - id
+    - orderNumber
+    - userId
+    - status
+    - subtotal
+    - shippingCost
+    - total
+    - address
+    - items
+    - createdAt
+    - updatedAt
+    - cancelledAt
+  additionalProperties: false
+  properties:
+    id:
+      type: string
+      format: uuid
+    orderNumber:
+      type: string
+      description: Format NOVA-<unix timestamp>-<8 uppercase hex characters>.
+      examples:
+        - NOVA-1734300000000-1A2B3C4D
+    userId:
+      type: string
+      format: uuid
+    status:
+      $ref: "#/OrderStatus"
+    subtotal:
+      type: string
+      pattern: '^\d+\.\d{2}$'
+    shippingCost:
+      type: string
+      pattern: '^\d+\.\d{2}$'
+      description: Currently always "0.00" on creation.
+    total:
+      type: string
+      pattern: '^\d+\.\d{2}$'
+    address:
+      $ref: "#/OrderAddress"
+    items:
+      type: array
+      items:
+        $ref: "#/OrderItem"
+    createdAt:
+      type: string
+      format: date-time
+    updatedAt:
+      type: string
+      format: date-time
+    cancelledAt:
+      type:
+        - string
+        - "null"
+      format: date-time
+
+CreateOrderRequest:
+  type: object
+  description: Strict body. Unknown properties are rejected.
+  required:
+    - addressId
+  additionalProperties: false
+  properties:
+    addressId:
+      type: string
+      format: uuid
+      description: Must be an address owned by the authenticated user.
+
+UpdateOrderStatusRequest:
+  type: object
+  description: >-
+    Strict body. Unknown properties are rejected. Only forward transitions
+    from PENDING to CONFIRMED to PROCESSING to SHIPPED to DELIVERED are allowed.
+  required:
+    - status
+  additionalProperties: false
+  properties:
+    status:
+      type: string
+      enum:
+        - CONFIRMED
+        - PROCESSING
+        - SHIPPED
+        - DELIVERED
+
+OrderResponse:
+  type: object
+  required:
+    - data
+  additionalProperties: false
+  properties:
+    data:
+      $ref: "#/Order"
+
+OrderListResponse:
+  type: object
+  required:
+    - data
+  additionalProperties: false
+  properties:
+    data:
+      type: array
+      items:
+        $ref: "#/Order"
