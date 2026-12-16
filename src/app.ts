@@ -16,11 +16,14 @@ import { favoriteRoutes } from "./modules/favorite/interface/http/favorite.route
 import { cartRoutes } from "./modules/cart/interface/http/cart.routes.js";
 import { adminRoutes } from "./modules/admin/interface/http/admin.routes.js";
 import { orderRoutes } from "./modules/order/interface/http/order.routes.js";
+import { createDocsRouter } from "./modules/docs/docs.routes.js";
 
 const app: Express = express();
 
 app.use(express.json());
 app.use(cookieParser());
+
+app.use(createDocsRouter());
 
 /******** api routes ********/
 app.use("/health", healthRouter);
