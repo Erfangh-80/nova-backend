@@ -14,6 +14,8 @@ import type {
     OrderItem,
 } from "../../domain/entities/order.entity.js";
 
+import { withSerializableRetry } from "../../../../shared/infrastructure/persistence/with-serializable-retry.js";
+
 type DatabaseClient = PrismaClient;
 
 type OrderRecord = {
@@ -140,180 +142,182 @@ export function createPrismaOrderRepository(
             addressId: string,
         ): Promise<CreateOrderResult> {
             try {
-                return await db.$transaction(
-                    async (tx): Promise<CreateOrderResult> => {
-                        const address = await tx.address.findFirst({
-                            where: {
-                                id: addressId,
-                                userId,
-                            },
-                        });
-
-                        if (!address) {
-                            return {
-                                success: false,
-                                reason: "ADDRESS_NOT_FOUND",
-                            };
-                        }
-
-                        const cart = await tx.cart.findUnique({
-                            where: { userId },
-                            include: {
-                                items: {
-                                    include: {
-                                        product: true,
-                                    },
-                                },
-                            },
-                        });
-
-                        if (!cart) {
-                            return {
-                                success: false,
-                                reason: "CART_NOT_FOUND",
-                            };
-                        }
-
-                        if (cart.items.length === 0) {
-                            return {
-                                success: false,
-                                reason: "CART_EMPTY",
-                            };
-                        }
-
-                        let subtotalCents = 0n;
-
-                        const orderItems: Array<{
-                            productId: string;
-                            productName: string;
-                            productSlug: string;
-                            unitPrice: string;
-                            quantity: number;
-                            lineTotal: string;
-                        }> = [];
-
-                        for (const item of cart.items) {
-                            const product = await tx.product.findFirst({
+                return await withSerializableRetry(() =>
+                    db.$transaction(
+                        async (tx): Promise<CreateOrderResult> => {
+                            const address = await tx.address.findFirst({
                                 where: {
-                                    id: item.productId,
-                                    isActive: true,
-                                    status: "PUBLISHED",
-                                },
-                                select: {
-                                    id: true,
-                                    name: true,
-                                    slug: true,
-                                    price: true,
-                                    stock: true,
+                                    id: addressId,
+                                    userId,
                                 },
                             });
 
-                            if (!product) {
+                            if (!address) {
                                 return {
                                     success: false,
-                                    reason: "PRODUCT_NOT_AVAILABLE",
+                                    reason: "ADDRESS_NOT_FOUND",
                                 };
                             }
 
-                            if (product.stock < item.quantity) {
-                                return {
-                                    success: false,
-                                    reason: "INSUFFICIENT_STOCK",
-                                };
-                            }
-
-                            const unitPrice = formatDecimal(product.price);
-
-                            const lineTotalCents =
-                                toCents(unitPrice) *
-                                BigInt(item.quantity);
-
-                            subtotalCents += lineTotalCents;
-
-                            orderItems.push({
-                                productId: product.id,
-                                productName: product.name,
-                                productSlug: product.slug,
-                                unitPrice,
-                                quantity: item.quantity,
-                                lineTotal: formatCents(lineTotalCents),
-                            });
-                        }
-
-                        // Decrease inventory only after all products are validated.
-                        for (const item of cart.items) {
-                            const updated = await tx.product.updateMany({
-                                where: {
-                                    id: item.productId,
-                                    isActive: true,
-                                    status: "PUBLISHED",
-                                    stock: {
-                                        gte: item.quantity,
+                            const cart = await tx.cart.findUnique({
+                                where: { userId },
+                                include: {
+                                    items: {
+                                        include: {
+                                            product: true,
+                                        },
                                     },
                                 },
+                            });
+
+                            if (!cart) {
+                                return {
+                                    success: false,
+                                    reason: "CART_NOT_FOUND",
+                                };
+                            }
+
+                            if (cart.items.length === 0) {
+                                return {
+                                    success: false,
+                                    reason: "CART_EMPTY",
+                                };
+                            }
+
+                            let subtotalCents = 0n;
+
+                            const orderItems: Array<{
+                                productId: string;
+                                productName: string;
+                                productSlug: string;
+                                unitPrice: string;
+                                quantity: number;
+                                lineTotal: string;
+                            }> = [];
+
+                            for (const item of cart.items) {
+                                const product = await tx.product.findFirst({
+                                    where: {
+                                        id: item.productId,
+                                        isActive: true,
+                                        status: "PUBLISHED",
+                                    },
+                                    select: {
+                                        id: true,
+                                        name: true,
+                                        slug: true,
+                                        price: true,
+                                        stock: true,
+                                    },
+                                });
+
+                                if (!product) {
+                                    return {
+                                        success: false,
+                                        reason: "PRODUCT_NOT_AVAILABLE",
+                                    };
+                                }
+
+                                if (product.stock < item.quantity) {
+                                    return {
+                                        success: false,
+                                        reason: "INSUFFICIENT_STOCK",
+                                    };
+                                }
+
+                                const unitPrice = formatDecimal(product.price);
+
+                                const lineTotalCents =
+                                    toCents(unitPrice) *
+                                    BigInt(item.quantity);
+
+                                subtotalCents += lineTotalCents;
+
+                                orderItems.push({
+                                    productId: product.id,
+                                    productName: product.name,
+                                    productSlug: product.slug,
+                                    unitPrice,
+                                    quantity: item.quantity,
+                                    lineTotal: formatCents(lineTotalCents),
+                                });
+                            }
+
+                            // Decrease inventory only after all products are validated.
+                            for (const item of cart.items) {
+                                const updated = await tx.product.updateMany({
+                                    where: {
+                                        id: item.productId,
+                                        isActive: true,
+                                        status: "PUBLISHED",
+                                        stock: {
+                                            gte: item.quantity,
+                                        },
+                                    },
+                                    data: {
+                                        stock: {
+                                            decrement: item.quantity,
+                                        },
+                                    },
+                                });
+
+                                if (updated.count !== 1) {
+                                    throw insufficientStockRollback;
+                                }
+                            }
+
+                            const subtotal = formatCents(subtotalCents);
+                            const shippingCost = "0.00";
+                            const total = formatCents(subtotalCents);
+
+                            const order = await tx.order.create({
                                 data: {
-                                    stock: {
-                                        decrement: item.quantity,
+                                    orderNumber: createOrderNumber(),
+                                    userId,
+                                    status: "PENDING",
+                                    subtotal,
+                                    shippingCost,
+                                    total,
+
+                                    receiverName: address.receiverName,
+                                    receiverPhone: address.receiverPhone,
+                                    province: address.province,
+                                    city: address.city,
+                                    address: address.address,
+                                    postalCode: address.postalCode,
+                                    unit: address.unit,
+                                    plaque: address.plaque,
+
+                                    items: {
+                                        create: orderItems.map((item) => ({
+                                            productId: item.productId,
+                                            productName: item.productName,
+                                            productSlug: item.productSlug,
+                                            unitPrice: item.unitPrice,
+                                            quantity: item.quantity,
+                                            lineTotal: item.lineTotal,
+                                        })),
                                     },
+                                },
+                                include: orderInclude,
+                            });
+
+                            await tx.cartItem.deleteMany({
+                                where: {
+                                    cartId: cart.id,
                                 },
                             });
 
-                            if (updated.count !== 1) {
-                                throw insufficientStockRollback;
-                            }
-                        }
-
-                        const subtotal = formatCents(subtotalCents);
-                        const shippingCost = "0.00";
-                        const total = formatCents(subtotalCents);
-
-                        const order = await tx.order.create({
-                            data: {
-                                orderNumber: createOrderNumber(),
-                                userId,
-                                status: "PENDING",
-                                subtotal,
-                                shippingCost,
-                                total,
-
-                                receiverName: address.receiverName,
-                                receiverPhone: address.receiverPhone,
-                                province: address.province,
-                                city: address.city,
-                                address: address.address,
-                                postalCode: address.postalCode,
-                                unit: address.unit,
-                                plaque: address.plaque,
-
-                                items: {
-                                    create: orderItems.map((item) => ({
-                                        productId: item.productId,
-                                        productName: item.productName,
-                                        productSlug: item.productSlug,
-                                        unitPrice: item.unitPrice,
-                                        quantity: item.quantity,
-                                        lineTotal: item.lineTotal,
-                                    })),
-                                },
-                            },
-                            include: orderInclude,
-                        });
-
-                        await tx.cartItem.deleteMany({
-                            where: {
-                                cartId: cart.id,
-                            },
-                        });
-
-                        return {
-                            success: true,
-                            order: toOrder(order as unknown as OrderRecord),
-                        };
-                    },
-                    {
-                        isolationLevel: "Serializable",
-                    },
-                );
+                            return {
+                                success: true,
+                                order: toOrder(order as unknown as OrderRecord),
+                            };
+                        },
+                        {
+                            isolationLevel: "Serializable",
+                        },
+                    )
+                )
             } catch (error) {
                 if (error === insufficientStockRollback) {
                     return {
@@ -433,91 +437,93 @@ export function createPrismaOrderRepository(
             userId: string,
             orderId: string,
         ): Promise<CancelOrderResult> {
-            return db.$transaction(
-                async (tx): Promise<CancelOrderResult> => {
-                    const order = await tx.order.findFirst({
-                        where: {
-                            id: orderId,
-                            userId,
-                        },
-                        include: orderInclude,
-                    });
+            return withSerializableRetry(() =>
+                db.$transaction(
+                    async (tx): Promise<CancelOrderResult> => {
+                        const order = await tx.order.findFirst({
+                            where: {
+                                id: orderId,
+                                userId,
+                            },
+                            include: orderInclude,
+                        });
 
-                    if (!order) {
-                        return {
-                            success: false,
-                            reason: "ORDER_NOT_FOUND",
-                        };
-                    }
-
-                    if (order.status !== "PENDING") {
-                        return {
-                            success: false,
-                            reason: "ORDER_CANNOT_BE_CANCELLED",
-                        };
-                    }
-
-                    const updated = await tx.order.updateMany({
-                        where: {
-                            id: orderId,
-                            userId,
-                            status: "PENDING",
-                        },
-                        data: {
-                            status: "CANCELLED",
-                            cancelledAt: new Date(),
-                        },
-                    });
-
-                    if (updated.count !== 1) {
-                        return {
-                            success: false,
-                            reason: "ORDER_CANNOT_BE_CANCELLED",
-                        };
-                    }
-
-                    for (const item of order.items) {
-                        if (!item.productId) {
-                            continue;
+                        if (!order) {
+                            return {
+                                success: false,
+                                reason: "ORDER_NOT_FOUND",
+                            };
                         }
 
-                        await tx.product.updateMany({
+                        if (order.status !== "PENDING") {
+                            return {
+                                success: false,
+                                reason: "ORDER_CANNOT_BE_CANCELLED",
+                            };
+                        }
+
+                        const updated = await tx.order.updateMany({
                             where: {
-                                id: item.productId,
+                                id: orderId,
+                                userId,
+                                status: "PENDING",
                             },
                             data: {
-                                stock: {
-                                    increment: item.quantity,
-                                },
+                                status: "CANCELLED",
+                                cancelledAt: new Date(),
                             },
                         });
-                    }
 
-                    const cancelledOrder = await tx.order.findUnique({
-                        where: {
-                            id: orderId,
-                        },
-                        include: orderInclude,
-                    });
+                        if (updated.count !== 1) {
+                            return {
+                                success: false,
+                                reason: "ORDER_CANNOT_BE_CANCELLED",
+                            };
+                        }
 
-                    if (!cancelledOrder) {
+                        for (const item of order.items) {
+                            if (!item.productId) {
+                                continue;
+                            }
+
+                            await tx.product.updateMany({
+                                where: {
+                                    id: item.productId,
+                                },
+                                data: {
+                                    stock: {
+                                        increment: item.quantity,
+                                    },
+                                },
+                            });
+                        }
+
+                        const cancelledOrder = await tx.order.findUnique({
+                            where: {
+                                id: orderId,
+                            },
+                            include: orderInclude,
+                        });
+
+                        if (!cancelledOrder) {
+                            return {
+                                success: false,
+                                reason: "ORDER_NOT_FOUND",
+                            };
+                        }
+
                         return {
-                            success: false,
-                            reason: "ORDER_NOT_FOUND",
+                            success: true,
+                            order: toOrder(
+                                cancelledOrder as unknown as OrderRecord,
+                            ),
                         };
-                    }
-
-                    return {
-                        success: true,
-                        order: toOrder(
-                            cancelledOrder as unknown as OrderRecord,
-                        ),
-                    };
-                },
-                {
-                    isolationLevel: "Serializable",
-                },
-            );
+                    },
+                    {
+                        isolationLevel: "Serializable",
+                    },
+                )
+            )
         },
     };
 }

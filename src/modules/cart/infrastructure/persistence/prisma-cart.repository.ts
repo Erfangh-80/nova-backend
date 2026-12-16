@@ -7,6 +7,7 @@ import type {
     CartEntity,
     CartItemEntity,
 } from "../../domain/entities/cart.entity.js";
+import { withSerializableRetry } from "../../../../shared/infrastructure/persistence/with-serializable-retry.js";
 
 type CartRecord = {
     id: string;
@@ -116,87 +117,89 @@ export class PrismaCartRepository implements CartRepository {
         productId: string,
         quantity: number,
     ): Promise<CartResult> {
-        return this.db.$transaction(
-            async (tx) => {
-                const product = await tx.product.findFirst({
-                    where: {
-                        id: productId,
-                        isActive: true,
-                        status: "PUBLISHED",
-                    },
-                    select: {
-                        id: true,
-                        stock: true,
-                    },
-                });
+        return withSerializableRetry(() =>
+            this.db.$transaction(
+                async (tx) => {
+                    const product = await tx.product.findFirst({
+                        where: {
+                            id: productId,
+                            isActive: true,
+                            status: "PUBLISHED",
+                        },
+                        select: {
+                            id: true,
+                            stock: true,
+                        },
+                    });
 
-                if (!product) {
-                    return {
-                        success: false,
-                        reason: "PRODUCT_NOT_AVAILABLE",
-                    };
-                }
+                    if (!product) {
+                        return {
+                            success: false,
+                            reason: "PRODUCT_NOT_AVAILABLE",
+                        };
+                    }
 
-                const cart = await tx.cart.upsert({
-                    where: { userId },
-                    create: { userId },
-                    update: {},
-                    select: { id: true },
-                });
+                    const cart = await tx.cart.upsert({
+                        where: { userId },
+                        create: { userId },
+                        update: {},
+                        select: { id: true },
+                    });
 
-                const existingItem = await tx.cartItem.findUnique({
-                    where: {
-                        cartId_productId: {
+                    const existingItem = await tx.cartItem.findUnique({
+                        where: {
+                            cartId_productId: {
+                                cartId: cart.id,
+                                productId,
+                            },
+                        },
+                        select: {
+                            quantity: true,
+                        },
+                    });
+
+                    const nextQuantity = (existingItem?.quantity ?? 0) + quantity;
+
+                    if (nextQuantity > product.stock) {
+                        return {
+                            success: false,
+                            reason: "INSUFFICIENT_STOCK",
+                        };
+                    }
+
+                    await tx.cartItem.upsert({
+                        where: {
+                            cartId_productId: {
+                                cartId: cart.id,
+                                productId,
+                            },
+                        },
+                        create: {
                             cartId: cart.id,
                             productId,
+                            quantity,
                         },
-                    },
-                    select: {
-                        quantity: true,
-                    },
-                });
+                        update: {
+                            quantity: {
+                                increment: quantity,
+                            },
+                        },
+                    });
 
-                const nextQuantity = (existingItem?.quantity ?? 0) + quantity;
+                    const updatedCart = await tx.cart.findUnique({
+                        where: { id: cart.id },
+                        include: cartInclude,
+                    });
 
-                if (nextQuantity > product.stock) {
                     return {
-                        success: false,
-                        reason: "INSUFFICIENT_STOCK",
+                        success: true,
+                        cart: mapCart(updatedCart as CartRecord | null),
                     };
-                }
-
-                await tx.cartItem.upsert({
-                    where: {
-                        cartId_productId: {
-                            cartId: cart.id,
-                            productId,
-                        },
-                    },
-                    create: {
-                        cartId: cart.id,
-                        productId,
-                        quantity,
-                    },
-                    update: {
-                        quantity: {
-                            increment: quantity,
-                        },
-                    },
-                });
-
-                const updatedCart = await tx.cart.findUnique({
-                    where: { id: cart.id },
-                    include: cartInclude,
-                });
-
-                return {
-                    success: true,
-                    cart: mapCart(updatedCart as CartRecord | null),
-                };
-            },
-            {
-                isolationLevel: "Serializable",
-            },
+                },
+                {
+                    isolationLevel: "Serializable",
+                },
+            )
         );
     }
 
@@ -205,81 +208,83 @@ export class PrismaCartRepository implements CartRepository {
         productId: string,
         quantity: number,
     ): Promise<CartResult> {
-        return this.db.$transaction(
-            async (tx) => {
-                const cart = await tx.cart.findUnique({
-                    where: { userId },
-                    select: { id: true },
-                });
+        return withSerializableRetry(() =>
+            this.db.$transaction(
+                async (tx) => {
+                    const cart = await tx.cart.findUnique({
+                        where: { userId },
+                        select: { id: true },
+                    });
 
-                if (!cart) {
-                    return {
-                        success: false,
-                        reason: "CART_NOT_FOUND",
-                    };
-                }
+                    if (!cart) {
+                        return {
+                            success: false,
+                            reason: "CART_NOT_FOUND",
+                        };
+                    }
 
-                const item = await tx.cartItem.findUnique({
-                    where: {
-                        cartId_productId: {
-                            cartId: cart.id,
-                            productId,
+                    const item = await tx.cartItem.findUnique({
+                        where: {
+                            cartId_productId: {
+                                cartId: cart.id,
+                                productId,
+                            },
                         },
-                    },
-                    select: { id: true },
-                });
+                        select: { id: true },
+                    });
 
-                if (!item) {
+                    if (!item) {
+                        return {
+                            success: false,
+                            reason: "ITEM_NOT_FOUND",
+                        };
+                    }
+
+                    const product = await tx.product.findFirst({
+                        where: {
+                            id: productId,
+                            isActive: true,
+                            status: "PUBLISHED",
+                        },
+                        select: {
+                            stock: true,
+                        },
+                    });
+
+                    if (!product) {
+                        return {
+                            success: false,
+                            reason: "PRODUCT_NOT_AVAILABLE",
+                        };
+                    }
+
+                    if (quantity > product.stock) {
+                        return {
+                            success: false,
+                            reason: "INSUFFICIENT_STOCK",
+                        };
+                    }
+
+                    await tx.cartItem.update({
+                        where: { id: item.id },
+                        data: { quantity },
+                    });
+
+                    const updatedCart = await tx.cart.findUnique({
+                        where: { id: cart.id },
+                        include: cartInclude,
+                    });
+
                     return {
-                        success: false,
-                        reason: "ITEM_NOT_FOUND",
+                        success: true,
+                        cart: mapCart(updatedCart as CartRecord | null),
                     };
-                }
-
-                const product = await tx.product.findFirst({
-                    where: {
-                        id: productId,
-                        isActive: true,
-                        status: "PUBLISHED",
-                    },
-                    select: {
-                        stock: true,
-                    },
-                });
-
-                if (!product) {
-                    return {
-                        success: false,
-                        reason: "PRODUCT_NOT_AVAILABLE",
-                    };
-                }
-
-                if (quantity > product.stock) {
-                    return {
-                        success: false,
-                        reason: "INSUFFICIENT_STOCK",
-                    };
-                }
-
-                await tx.cartItem.update({
-                    where: { id: item.id },
-                    data: { quantity },
-                });
-
-                const updatedCart = await tx.cart.findUnique({
-                    where: { id: cart.id },
-                    include: cartInclude,
-                });
-
-                return {
-                    success: true,
-                    cart: mapCart(updatedCart as CartRecord | null),
-                };
-            },
-            {
-                isolationLevel: "Serializable",
-            },
-        );
+                },
+                {
+                    isolationLevel: "Serializable",
+                },
+            )
+        )
     }
 
     async removeItem(
